@@ -1,0 +1,13 @@
+# Japanese words to leave out: words that point inside the document, not at a thing.
+# One word per line. Lines starting with # are comments.
+本表
+本書
+本行
+本節
+同書
+同上
+同表
+同要求
+本ソフトウェア
+全数
+本プロジェクト

@@ -1,0 +1,1868 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gr-hyperspace</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131824;
+    --panel2: #1a2130;
+    --line: #2a3446;
+    --text: #e6ebf2;
+    --muted: #9aa6b8;
+    --accent: #ffd54a;
+    --phantom: #ff5fd2;
+    color-scheme: dark;
+  }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden;
+  }
+  #app { display: flex; height: 100%; }
+  #stage { flex: 1; position: relative; min-width: 0; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas.grabbing { cursor: grabbing; }
+  #hud {
+    position: absolute; left: 12px; top: 10px; pointer-events: none;
+    font-size: 14px; color: var(--muted); text-shadow: 0 1px 2px #000;
+  }
+  #hud b { color: var(--text); font-weight: 600; }
+  #hud .travel { color: var(--accent); }
+  #panel {
+    width: 340px; flex: none; background: var(--panel); border-left: 1px solid var(--line);
+    overflow-y: auto; padding: 14px 16px 24px; box-sizing: border-box;
+  }
+  h1 { font-size: 20px; margin: 0 0 2px; letter-spacing: .02em; }
+  h2 { font-size: 13px; margin: 18px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  p { margin: 4px 0; }
+  .muted { color: var(--muted); }
+  select, button, input[type=file] {
+    font: inherit; font-size: 14px; color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px;
+  }
+  select { width: 100%; }
+  button { cursor: pointer; }
+  button:hover { border-color: #4a5a76; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  [hidden] { display: none !important; }
+  .panel-toggle {
+    position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px));
+    background: rgba(19, 24, 36, 0.85); z-index: 2;
+  }
+  .near { display: flex; flex-direction: column; gap: 4px; }
+  .near button { display: flex; justify-content: space-between; gap: 8px; text-align: left; width: 100%; }
+  .near button span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+  .legend .toggle { cursor: pointer; border-radius: 4px; }
+  .legend .toggle:hover { background: var(--panel2); }
+  .legend .toggle.off { opacity: .4; text-decoration: line-through; }
+  .slider { display: grid; grid-template-columns: minmax(22px, auto) 1fr 52px; align-items: center; gap: 8px; }
+  .slider input { width: 100%; accent-color: var(--accent); }
+  .slider output { text-align: right; font-variant-numeric: tabular-nums; }
+  #info { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-top: 8px; font-size: 14px; }
+  #info code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .keys .r2 { margin-left: 12px; }
+  .keys .r3 { margin-left: 24px; }
+  .key {
+    border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 7px; background: var(--panel2);
+    padding: 4px 6px; min-height: 44px; box-sizing: border-box; transition: transform .05s;
+  }
+  .key .cap { font-weight: 700; font-size: 16px; }
+  .key .ax { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .key { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+  .key.off { opacity: .3; cursor: default; }
+  .key.latched { border-color: var(--accent); }
+  .key.held { background: #2b3550; transform: translateY(2px); border-bottom-width: 1px; }
+  .legend div { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .sw { width: 22px; height: 4px; border-radius: 2px; flex: none; }
+  .grad { width: 60px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #4696ff, #96a0af, #ff963c); flex: none; }
+  ul.help { margin: 4px 0; padding-left: 18px; font-size: 14px; }
+  ul.help li { margin: 2px 0; }
+  kbd { font-family: ui-monospace, Consolas, monospace; font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; background: var(--panel2); }
+  #err { color: #ff8a8a; font-size: 13px; }
+  #note { color: var(--muted); font-size: 13px; }
+  #find {
+    width: 100%; box-sizing: border-box; margin-top: 8px; font: inherit; font-size: 14px; color: var(--text);
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px;
+  }
+  @media (max-width: 760px) {
+    #app { flex-direction: column; }
+    #stage { flex: 1 1 55%; }
+    #panel { width: 100%; flex: 1 1 45%; border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="view"></canvas>
+    <div id="hud"></div>
+    <button id="btnPanel" class="panel-toggle" title="Hide or show the panel (H)">Hide panel</button>
+  </div>
+  <aside id="panel">
+    <h1>gr-hyperspace</h1>
+    <p class="muted">Travel through a space of up to 12 dimensions. Hold a key, move the mouse or trackball, and the matching axis turns.</p>
+
+    <h2>Space</h2>
+    <select id="dataset"></select>
+    <input id="find" type="search" placeholder="Find a label (lights up matches)" autocomplete="off">
+
+    <div id="params">
+      <h2 id="paramTitle"></h2>
+      <div id="sliders"></div>
+    </div>
+    <div id="info"></div>
+
+    <div id="nearBox" hidden>
+      <h2>Nearby</h2>
+      <p class="muted" style="font-size:13px">Closest points to the one you point at or tap, by distance in all dimensions. Tap one to fly there.</p>
+      <div id="near" class="near"></div>
+    </div>
+
+    <div id="presetBox">
+      <h2>Views</h2>
+      <div class="row" id="presets"></div>
+    </div>
+
+    <h2>Axis keys</h2>
+    <div class="keys" id="keys"></div>
+    <p class="muted" style="font-size:13px;margin-top:6px">1 key: that axis follows the pointer. 2 keys: the plane of those two axes turns. On a touch screen, tap a key here to lock it (tap again to free it), then drag the space.</p>
+
+    <h2>Controls</h2>
+    <div class="row">
+      <button id="btnReset">Reset view</button>
+      <button id="btnSpin">Spin</button>
+      <button id="btnPersp" class="on">Perspective</button>
+      <button id="btnTravel">Travel mode</button>
+      <button id="btnLabels">Labels: auto</button>
+      <button id="btnLines">Lines: all</button>
+    </div>
+
+    <h2>Legend</h2>
+    <div class="legend" id="legend"></div>
+
+    <h2>How to move</h2>
+    <ul class="help">
+      <li>Drag: turn the first three screen axes (ordinary 3D).</li>
+      <li>Hold <kbd>Q</kbd> and move: axis Q swings toward the pointer. A hidden axis comes into view this way.</li>
+      <li>Hold <kbd>Q</kbd>+<kbd>R</kbd> and move: the Q-R plane turns.</li>
+      <li>With a key held you need no button: a trackball works as it is.</li>
+      <li><kbd>Space</kbd>: travel mode (pointer lock). Every move turns the space. <kbd>Esc</kbd> leaves.</li>
+      <li>Scroll (wheel or trackpad), right-drag or Shift+drag: move the view. Ctrl+wheel, trackpad pinch, <kbd>+</kbd> <kbd>-</kbd>: zoom at the pointer. Arrow keys: move.</li>
+      <li>Touch: one finger turns, two fingers move and pinch to zoom, tap a point to light up its links.</li>
+      <li>Double-tap or double-click a point: fly to it. The view then turns around that point.</li>
+      <li>Names come out as you zoom in (Labels: auto). Names never overlap; a crowded name waits until there is room.</li>
+      <li><kbd>H</kbd> or the button at the top right: hide or show this panel.</li>
+      <li>Spacetime: hold <kbd>R</kbd> (t) with <kbd>Q</kbd> or <kbd>W</kbd> and move to boost (change your velocity).</li>
+    </ul>
+
+    <h2>Your own points</h2>
+    <input type="file" id="file" accept=".json,application/json">
+    <p class="muted" style="font-size:13px">JSON: <code>{"axes": [...], "points": [{"label": "term", "group": "kind", "v": [x1, x2, ...]}], "edges": [[0, 1]]}</code>. Vectors longer than 12 are reduced to 12 with PCA. Point at a point to light up its links.</p>
+    <div id="note"></div>
+    <div id="err"></div>
+  </aside>
+</div>
+
+<script>
+'use strict';
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+const KEY_CODES = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyZ', 'KeyX', 'KeyC', 'KeyV'];
+const KEY_LABELS = 'QWERASDFZXCV'.split('');
+const AXIS_COLORS = ['#ff6b6b', '#4dd4ac', '#5aa9ff', '#ffb347', '#c38bff', '#ff8fd0',
+                     '#9be15d', '#5fe0e6', '#f7d154', '#ff8a65', '#8fa7ff', '#d0d6e0'];
+const MAX_DIM = 12;
+const TURN_PER_PIXEL = 0.008;   // radians per pixel of pointer motion
+const CLIP = 4.5;               // drop mesh parts beyond this coordinate
+const AXIS_LENGTH = 3.2;
+const VIEW_RADIUS = 4.2;        // world units that fit half the short side
+const CAMERA_DISTANCE = 12;     // perspective along the depth axis
+const SPIN_SPEED = 0.45;        // radians per second
+const HIDDEN_RANGE = 3;         // hidden coordinate that maps to full colour
+
+// ---------------------------------------------------------------------------
+// Vector helpers. The view is stored as columns: cols[j] is the view-space
+// direction of data axis j. View coordinate of a point p = sum_j p[j]*cols[j].
+// View axis 0 = screen right, 1 = screen up, 2 = depth (toward you),
+// 3.. = hidden axes (3 is shown as colour).
+// ---------------------------------------------------------------------------
+const unit = (n, i) => { const v = new Array(n).fill(0); v[i] = 1; return v; };
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+const norm = (a) => Math.sqrt(dot(a, a));
+const identityCols = (n) => Array.from({ length: n }, (_, j) => unit(n, j));
+const cloneCols = (cols) => cols.map((c) => c.slice());
+
+function orthonormalize(cols) {
+  for (let j = 0; j < cols.length; j++) {
+    const c = cols[j];
+    for (let i = 0; i < j; i++) {
+      const d = dot(cols[i], c);
+      for (let k = 0; k < c.length; k++) c[k] -= d * cols[i][k];
+    }
+    const n = norm(c) || 1;
+    for (let k = 0; k < c.length; k++) c[k] /= n;
+  }
+  return cols;
+}
+
+// Rotate the whole view in the view-space plane (a, b): a turns toward b.
+function rotateView(cols, a, b, theta) {
+  const c = Math.cos(theta) - 1, s = Math.sin(theta);
+  for (const col of cols) {
+    const av = dot(a, col), bv = dot(b, col);
+    for (let k = 0; k < col.length; k++) col[k] += c * (a[k] * av + b[k] * bv) + s * (b[k] * av - a[k] * bv);
+  }
+}
+
+// Rotate the object inside the data plane (i, j).
+function rotateDataPlane(cols, i, j, theta) {
+  const c = Math.cos(theta), s = Math.sin(theta);
+  const ci = cols[i], cj = cols[j];
+  for (let k = 0; k < ci.length; k++) {
+    const x = ci[k], y = cj[k];
+    ci[k] = c * x + s * y;
+    cj[k] = -s * x + c * y;
+  }
+}
+
+// Turn data axis k toward (theta > 0) or away from (theta < 0) screen axis s.
+// The turn stops at the pole, so the axis settles on the pointer side.
+function swingAxis(cols, k, s, theta) {
+  const n = cols.length;
+  const u = cols[k];
+  const w = u.slice(); w[s] = 0;
+  let wn = norm(w);
+  if (wn < 1e-6) {
+    const t = n > 2 ? 2 : 1 - s;
+    for (let i = 0; i < n; i++) w[i] = i === t ? 1 : 0;
+    wn = 1;
+  } else {
+    for (let i = 0; i < n; i++) w[i] /= wn;
+  }
+  const along = u[s], across = norm(u.map((x, i) => (i === s ? 0 : x)));
+  if (theta > 0) theta = Math.min(theta, Math.atan2(across, along));
+  else theta = Math.max(theta, -Math.atan2(across, -along));
+  if (Math.abs(theta) < 1e-9) return;
+  rotateView(cols, w, unit(n, s), theta);
+}
+
+function colsFromRows(n, rows) {
+  // rows[i] = data axis shown on view axis i
+  const cols = Array.from({ length: n }, () => new Array(n).fill(0));
+  rows.forEach((dataAxis, viewAxis) => { cols[dataAxis][viewAxis] = 1; });
+  return cols;
+}
+
+function tilt(cols, yaw, pitch, hidden) {
+  const n = cols.length;
+  if (n >= 3) {
+    rotateView(cols, unit(n, 2), unit(n, 0), yaw);
+    rotateView(cols, unit(n, 2), unit(n, 1), -pitch);
+  }
+  if (n >= 4 && hidden) rotateView(cols, unit(n, 0), unit(n, 3), hidden);
+  return orthonormalize(cols);
+}
+
+// ---------------------------------------------------------------------------
+// Scenes. A scene is { lines: [{pts, color, width}], points: [{p, label, color, r}] }.
+// color null means "colour by the hidden axis".
+// ---------------------------------------------------------------------------
+function clipPolyline(pts, color, width) {
+  const out = [];
+  let run = [];
+  for (const p of pts) {
+    if (p.every((x) => Math.abs(x) <= CLIP)) run.push(p);
+    else { if (run.length > 1) out.push({ pts: run, color, width }); run = []; }
+  }
+  if (run.length > 1) out.push({ pts: run, color, width });
+  return out;
+}
+
+function sampleRange(lo, hi, count, fn) {
+  const pts = [];
+  for (let i = 0; i < count; i++) pts.push(fn(lo + (hi - lo) * i / (count - 1)));
+  return pts;
+}
+
+const fmt = (x) => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2);
+
+function quadraticRoots(b, c) {
+  const disc = b * b - 4 * c;
+  const re = -b / 2;
+  if (disc < 0) {
+    const im = Math.sqrt(-disc) / 2;
+    return { disc, roots: [[re, im], [re, -im]] };
+  }
+  const d = Math.sqrt(disc) / 2;
+  return { disc, roots: [[re + d, 0], [re - d, 0]] };
+}
+
+function complexText([re, im]) {
+  if (Math.abs(im) < 0.005) return fmt(re);
+  return `${fmt(re)} ${im < 0 ? '-' : '+'} ${fmt(Math.abs(im))}i`;
+}
+
+function buildQuadratic({ b, c }) {
+  const L = 2.5, gridLines = 33, samples = 72;
+  const graph = (x, y) => [x, y, x * x - y * y + b * x + c, 2 * x * y + b * y];
+  const lines = [];
+  for (let g = 0; g < gridLines; g++) {
+    const t = -L + 2 * L * g / (gridLines - 1);
+    lines.push(...clipPolyline(sampleRange(-L, L, samples, (s) => graph(t, s)), null, 1));
+    lines.push(...clipPolyline(sampleRange(-L, L, samples, (s) => graph(s, t)), null, 1));
+  }
+  // Real input: f is real, so the curve lies in the (Re z, Re f) plane.
+  lines.push(...clipPolyline(sampleRange(-L, L, 120, (x) => [x, 0, x * x + b * x + c, 0]), 'accent', 3));
+  // Input on the line Re z = -b/2: f(-b/2 + iy) = c - b^2/4 - y^2, also real.
+  // This downward "phantom" parabola crosses zero at the complex roots.
+  const x0 = -b / 2;
+  lines.push(...clipPolyline(sampleRange(-L, L, 120, (y) => [x0, y, c - b * b / 4 - y * y, 0]), 'phantom', 3));
+  const { roots } = quadraticRoots(b, c);
+  const points = roots.map((r) => ({ p: [r[0], r[1], 0, 0], label: 'root ' + complexText(r), color: '#ffffff', r: 5 }));
+  points.push({ p: [x0, 0, c - b * b / 4, 0], label: 'vertex', color: '#9aa6b8', r: 3 });
+  return { lines, points };
+}
+
+function quadraticInfo({ b, c }) {
+  const { disc, roots } = quadraticRoots(b, c);
+  const kind = disc < -1e-9 ? 'two complex roots, no real root'
+             : disc > 1e-9 ? 'two real roots' : 'one double root';
+  return `<div><code>f(z) = z^2 ${b < 0 ? '-' : '+'} ${fmt(Math.abs(b))} z ${c < 0 ? '-' : '+'} ${fmt(Math.abs(c))}</code></div>` +
+    `<div>b^2 - 4c = <b>${fmt(disc)}</b>: ${kind}</div>` +
+    `<div>roots: <b>${complexText(roots[0])}</b>, <b>${complexText(roots[1])}</b></div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Shape library: polytopes, surfaces and physics scenes
+// ---------------------------------------------------------------------------
+const PHI = (1 + Math.sqrt(5)) / 2;
+const TAU = 2 * Math.PI;
+const POLY_RADIUS = 2.4;
+const STEREO_SCALE = 1.3;     // size of a stereographic picture of the unit 3-sphere
+
+const sq = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return s; };
+const scaleTo = (verts, radius) => {
+  const r = Math.max(...verts.map(norm)) || 1;
+  return verts.map((v) => v.map((x) => x * radius / r));
+};
+const uniqueVectors = (list) => {
+  const seen = new Set(), out = [];
+  for (const v of list) {
+    const k = v.map((x) => (Math.abs(x) < 1e-9 ? 0 : x).toFixed(6)).join(',');
+    if (!seen.has(k)) { seen.add(k); out.push(v); }
+  }
+  return out;
+};
+const allSigns = (v) => v.reduce((acc, x) => acc.flatMap((p) => (x === 0 ? [[...p, 0]] : [[...p, x], [...p, -x]])), [[]]);
+const indexPerms = (n) => {
+  const out = [];
+  const rec = (p, rest) => {
+    if (!rest.length) { out.push(p); return; }
+    rest.forEach((x, i) => rec([...p, x], rest.filter((_, j) => j !== i)));
+  };
+  rec([], [...Array(n).keys()]);
+  return out;
+};
+const parity = (p) => { let inv = 0; for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) if (p[i] > p[j]) inv++; return inv % 2; };
+// Every (or every even) permutation of base, with every sign on its non-zero entries.
+const permuted = (base, evenOnly = false) => uniqueVectors(
+  indexPerms(base.length).filter((p) => !evenOnly || parity(p) === 0).flatMap((p) => allSigns(p.map((i) => base[i]))));
+
+// Edges join the vertices that are nearest to each other.
+function edgesByMinDistance(verts) {
+  let min = Infinity;
+  for (let i = 0; i < verts.length; i++) for (let j = i + 1; j < verts.length; j++) {
+    const d = sq(verts[i], verts[j]);
+    if (d > 1e-9 && d < min) min = d;
+  }
+  const edges = [];
+  for (let i = 0; i < verts.length; i++) for (let j = i + 1; j < verts.length; j++) {
+    if (Math.abs(sq(verts[i], verts[j]) - min) < min * 1e-4) edges.push([i, j]);
+  }
+  return edges;
+}
+
+function polytopeScene(verts, edges, width = 1.5, r = 2.5) {
+  return {
+    lines: edges.map(([a, b]) => ({ pts: [verts[a], verts[b]], color: null, width })),
+    points: verts.map((p) => ({ p, label: '', color: null, r })),
+  };
+}
+
+// n-simplex: the n+1 unit vectors of R^(n+1), centred and written in n coordinates.
+function simplexVerts(n) {
+  const m = n + 1;
+  const pts = Array.from({ length: m }, (_, i) => unit(m, i).map((x) => x - 1 / m));
+  const basis = [];
+  for (let i = 0; i < n; i++) {
+    const b = pts[i].slice();
+    for (const q of basis) { const d = dot(q, b); for (let k = 0; k < m; k++) b[k] -= d * q[k]; }
+    const l = norm(b);
+    basis.push(b.map((x) => x / l));
+  }
+  return pts.map((p) => basis.map((b) => dot(b, p)));
+}
+const cubeVerts = (n) => Array.from({ length: 1 << n }, (_, m) => Array.from({ length: n }, (_, i) => ((m >> i) & 1 ? 1 : -1)));
+const cubeEdges = (n) => {
+  const e = [];
+  for (let a = 0; a < 1 << n; a++) for (let i = 0; i < n; i++) { const b = a ^ (1 << i); if (b > a) e.push([a, b]); }
+  return e;
+};
+const orthoplexVerts = (n) => Array.from({ length: 2 * n }, (_, k) => unit(n, k >> 1).map((x) => (k & 1 ? -x : x)));
+const allPairsBut = (count, skip) => {
+  const e = [];
+  for (let a = 0; a < count; a++) for (let b = a + 1; b < count; b++) if (!skip(a, b)) e.push([a, b]);
+  return e;
+};
+
+function cell600Verts() {
+  return uniqueVectors([
+    ...permuted([1, 0, 0, 0]),
+    ...allSigns([0.5, 0.5, 0.5, 0.5]),
+    ...permuted([PHI / 2, 0.5, 1 / (2 * PHI), 0], true),
+  ]);
+}
+// The 120-cell is the dual of the 600-cell: a vertex at the centre of each of its 600 tetrahedra.
+function cell120Verts() {
+  const v = cell600Verts(), e = edgesByMinDistance(v);
+  const adj = v.map(() => new Set());
+  for (const [a, b] of e) { adj[a].add(b); adj[b].add(a); }
+  const centres = [];
+  for (const [a, b] of e) for (const c of adj[a]) {
+    if (c <= b || !adj[b].has(c)) continue;
+    for (const d of adj[a]) if (d > c && adj[b].has(d) && adj[c].has(d)) {
+      centres.push([0, 1, 2, 3].map((i) => (v[a][i] + v[b][i] + v[c][i] + v[d][i]) / 4));
+    }
+  }
+  return centres;
+}
+
+const POLYTOPES = {
+  cell5: () => { const v = scaleTo(simplexVerts(4), POLY_RADIUS); return polytopeScene(v, allPairsBut(5, () => false), 2, 4); },
+  cell8: () => { const v = scaleTo(cubeVerts(4), POLY_RADIUS); return polytopeScene(v, cubeEdges(4), 2, 3); },
+  cell16: () => { const v = scaleTo(orthoplexVerts(4), POLY_RADIUS); return polytopeScene(v, allPairsBut(8, (a, b) => (a >> 1) === (b >> 1)), 2, 3); },
+  cell24: () => { const v = scaleTo(permuted([1, 1, 0, 0]), POLY_RADIUS); return polytopeScene(v, edgesByMinDistance(v), 1.5, 3); },
+  cell120: () => { const v = scaleTo(cell120Verts(), POLY_RADIUS); return polytopeScene(v, edgesByMinDistance(v), 1, 1.5); },
+  cell600: () => { const v = scaleTo(cell600Verts(), POLY_RADIUS); return polytopeScene(v, edgesByMinDistance(v), 1, 2); },
+};
+
+// A view whose first view axes are the given data-space vectors (the rest are filled in).
+function viewFromBasis(n, first) {
+  const rows = orthonormalize([...first.map((v) => v.slice()), ...identityCols(n)]).filter((r) => norm(r) > 0.5);
+  const basis = [];
+  for (const r of rows) {
+    const c = r.slice();
+    for (const q of basis) { const d = dot(q, c); for (let k = 0; k < n; k++) c[k] -= d * q[k]; }
+    const l = norm(c);
+    if (l > 1e-6 && basis.length < n) basis.push(c.map((x) => x / l));
+  }
+  return Array.from({ length: n }, (_, j) => basis.map((b) => b[j]));
+}
+
+// E8: 240 roots. Neighbouring roots (inner product 1) are joined: 6720 edges.
+function e8Roots() {
+  const roots = [];
+  for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) for (const si of [1, -1]) for (const sj of [1, -1]) {
+    const v = new Array(8).fill(0); v[i] = si; v[j] = sj; roots.push(v);
+  }
+  for (let m = 0; m < 256; m++) {
+    let neg = 0;
+    const v = Array.from({ length: 8 }, (_, i) => { const s = (m >> i) & 1; neg += s; return s ? -0.5 : 0.5; });
+    if (neg % 2 === 0) roots.push(v);
+  }
+  return roots;
+}
+const E8_SIMPLE = [
+  [0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5],
+  [1, 1, 0, 0, 0, 0, 0, 0], [-1, 1, 0, 0, 0, 0, 0, 0], [0, -1, 1, 0, 0, 0, 0, 0],
+  [0, 0, -1, 1, 0, 0, 0, 0], [0, 0, 0, -1, 1, 0, 0, 0], [0, 0, 0, 0, -1, 1, 0, 0], [0, 0, 0, 0, 0, -1, 1, 0],
+];
+const reflect = (v, a) => { const k = 2 * dot(v, a) / dot(a, a); return v.map((x, i) => x - k * a[i]); };
+// The Coxeter plane: the plane on which the Coxeter element (product of the simple
+// reflections, order h) acts as a rotation by 2 pi / h. Projected there, the roots
+// fall on rings of h points: the well-known picture of E8.
+function coxeterPlane(simple, h) {
+  const n = simple[0].length;
+  const c = (v) => simple.reduceRight((acc, a) => reflect(acc, a), v);
+  let w = Array.from({ length: n }, (_, i) => Math.sin(1.7 * i + 0.3));
+  const re = new Array(n).fill(0), im = new Array(n).fill(0);
+  for (let k = 0; k < h; k++) {
+    const a = TAU * k / h;
+    for (let i = 0; i < n; i++) { re[i] += Math.cos(a) * w[i]; im[i] += Math.sin(a) * w[i]; }
+    w = c(w);
+  }
+  return orthonormalize([re, im]);
+}
+let e8Cache = null;
+const E8_RING_COLORS = ['#ff6b6b', '#ffb347', '#f7d154', '#9be15d', '#4dd4ac', '#5fe0e6', '#5aa9ff', '#c38bff'];
+function buildE8() {
+  if (!e8Cache) {
+    const roots = e8Roots();
+    const edges = [];
+    for (let i = 0; i < roots.length; i++) for (let j = i + 1; j < roots.length; j++) if (Math.abs(dot(roots[i], roots[j]) - 1) < 1e-9) edges.push([i, j]);
+    const v = scaleTo(roots, POLY_RADIUS);
+    // Colour each root by its ring on the Coxeter plane.
+    const plane = coxeterPlane(E8_SIMPLE, 30);
+    const radius = roots.map((r) => Math.hypot(dot(r, plane[0]), dot(r, plane[1])));
+    const ringValues = [...new Set(radius.map((x) => x.toFixed(3)))].sort();
+    e8Cache = {
+      lines: edges.map(([a, b]) => ({ pts: [v[a], v[b]], color: 'rgba(150,165,190,0.10)', width: 1 })),
+      points: v.map((p, i) => ({ p, label: '', color: E8_RING_COLORS[ringValues.indexOf(radius[i].toFixed(3)) % 8], r: 3 })),
+    };
+  }
+  return e8Cache;
+}
+
+// Surfaces as grids of lines.
+function gridLines(P, u0, u1, v0, v1, nu, nv, samples, color = null, width = 1) {
+  const lines = [];
+  for (let i = 0; i < nu; i++) {
+    const u = u0 + (u1 - u0) * i / (nu - 1);
+    lines.push({ pts: sampleRange(v0, v1, samples, (v) => P(u, v)), color, width });
+  }
+  for (let j = 0; j < nv; j++) {
+    const v = v0 + (v1 - v0) * j / (nv - 1);
+    lines.push({ pts: sampleRange(u0, u1, samples, (u) => P(u, v)), color, width });
+  }
+  return lines;
+}
+
+function buildKlein() {
+  // Embedded in 4D without crossing itself; any 3D shadow of it has to cross.
+  const R = 1.7, r = 0.75;
+  const P = (u, v) => [(R + r * Math.cos(v)) * Math.cos(u), (R + r * Math.cos(v)) * Math.sin(u),
+    r * Math.sin(v) * Math.cos(u / 2), r * Math.sin(v) * Math.sin(u / 2)];
+  // Two cross-section circles of the tube: each is squashed flat in one 3D shadow and round in the other.
+  const ring = (u, color) => ({ pts: sampleRange(0, TAU, 64, (v) => P(u, v)), color, width: 3 });
+  return { lines: [...gridLines(P, 0, TAU, 0, TAU, 37, 19, 64), ring(Math.PI, 'accent'), ring(0, 'phantom')], points: [] };
+}
+
+function buildClifford() {
+  // A flat torus on the unit 3-sphere: every point is (cos a, sin a, cos b, sin b) / sqrt 2.
+  const s = Math.SQRT1_2;
+  const P = (a, b) => [s * Math.cos(a), s * Math.sin(a), s * Math.cos(b), s * Math.sin(b)];
+  return { lines: gridLines(P, 0, TAU, 0, TAU, 25, 25, 72), points: [] };
+}
+
+// Complex numbers as [re, im].
+const cmul = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
+const cpow = ([re, im], p) => {
+  const r = Math.hypot(re, im);
+  if (r < 1e-12) return [0, 0];
+  const m = Math.exp(Math.log(r) * p), a = Math.atan2(im, re) * p;
+  return [m * Math.cos(a), m * Math.sin(a)];
+};
+const csqrt = ([re, im]) => {
+  const r = Math.hypot(re, im);
+  return [Math.sqrt((r + re) / 2), (im < 0 ? -1 : 1) * Math.sqrt(Math.max(0, (r - re) / 2))];
+};
+
+// Calabi-Yau slice (Hanson's construction): z1^n + z2^n = 1 in C^2, drawn as n^2 patches.
+// z1 = e^(2 pi i k1/n) cos(w)^(2/n), z2 = e^(2 pi i k2/n) sin(w)^(2/n), w = x + iy.
+const CY_SCALE = 1.8;
+function buildCalabiYau({ n }) {
+  n = Math.round(n);
+  const lines = [];
+  for (let k1 = 0; k1 < n; k1++) for (let k2 = 0; k2 < n; k2++) {
+    const color = `hsl(${Math.round(360 * (k1 * n + k2) / (n * n))}, 75%, 62%)`;
+    const ph1 = [Math.cos(TAU * k1 / n), Math.sin(TAU * k1 / n)];
+    const ph2 = [Math.cos(TAU * k2 / n), Math.sin(TAU * k2 / n)];
+    const P = (x, y) => {
+      const c = [Math.cos(x) * Math.cosh(y), -Math.sin(x) * Math.sinh(y)];
+      const s = [Math.sin(x) * Math.cosh(y), Math.cos(x) * Math.sinh(y)];
+      const z1 = cmul(ph1, cpow(c, 2 / n)), z2 = cmul(ph2, cpow(s, 2 / n));
+      return [z1[0], z1[1], z2[0], z2[1]].map((t) => t * CY_SCALE);
+    };
+    lines.push(...gridLines(P, 0, Math.PI / 2, -1, 1, 8, 8, 24, color, 1));
+  }
+  return { lines, points: [] };
+}
+function calabiYauView(alpha = Math.PI / 4) {
+  const ca = Math.cos(alpha), sa = Math.sin(alpha);
+  return viewFromBasis(4, [[1, 0, 0, 0], [0, 0, 1, 0], [0, ca, 0, sa]]);
+}
+
+// Split a polyline where it jumps (a branch cut of a square root), then clip it.
+function splitOnJump(pts, maxStep, color, width) {
+  const out = [];
+  let run = [];
+  for (const p of pts) {
+    if (run.length && Math.sqrt(sq(p, run[run.length - 1])) > maxStep) { out.push(...clipPolyline(run, color, width)); run = []; }
+    run.push(p);
+  }
+  out.push(...clipPolyline(run, color, width));
+  return out;
+}
+
+// Roots of z^3 + a z + b (Durand-Kerner).
+function cubicRoots(a, b) {
+  const f = (z) => { const z2 = cmul(z, z); const z3 = cmul(z2, z); return [z3[0] + a * z[0] + b, z3[1] + a * z[1]]; };
+  let r = [[0.4, 0.9], cmul([0.4, 0.9], [0.4, 0.9]), cmul(cmul([0.4, 0.9], [0.4, 0.9]), [0.4, 0.9])];
+  for (let it = 0; it < 200; it++) {
+    r = r.map((z, i) => {
+      let den = [1, 0];
+      r.forEach((w, j) => { if (j !== i) den = cmul(den, [z[0] - w[0], z[1] - w[1]]); });
+      const num = f(z), d2 = den[0] * den[0] + den[1] * den[1] || 1e-12;
+      const q = [(num[0] * den[0] + num[1] * den[1]) / d2, (num[1] * den[0] - num[0] * den[1]) / d2];
+      return [z[0] - q[0], z[1] - q[1]];
+    });
+  }
+  return r;
+}
+
+// Elliptic curve y^2 = x^3 + a x + b with x, y complex: a surface in C^2 (a torus with one point missing).
+function buildElliptic({ a, b }) {
+  const L = 2, G = 25, S = 90;
+  const f = (x) => { const x2 = cmul(x, x); const x3 = cmul(x2, x); return [x3[0] + a * x[0] + b, x3[1] + a * x[1]]; };
+  const lines = [];
+  for (const sign of [1, -1]) {
+    const P = (u, v) => { const y = csqrt(f([u, v])); return [u, v, sign * y[0], sign * y[1]]; };
+    for (let i = 0; i < G; i++) {
+      const t = -L + 2 * L * i / (G - 1);
+      lines.push(...splitOnJump(sampleRange(-L, L, S, (s) => P(t, s)), 0.6, null, 1));
+      lines.push(...splitOnJump(sampleRange(-L, L, S, (s) => P(s, t)), 0.6, null, 1));
+    }
+    // The real curve that school draws: x and y both real.
+    const real = sampleRange(-L, L, 400, (x) => { const v = x * x * x + a * x + b; return v >= 0 ? [x, 0, sign * Math.sqrt(v), 0] : null; });
+    let run = [];
+    for (const p of [...real, null]) {
+      if (p) { run.push(p); continue; }
+      lines.push(...clipPolyline(run, 'accent', 3));
+      run = [];
+    }
+  }
+  const points = cubicRoots(a, b).map((z) => ({ p: [z[0], z[1], 0, 0], label: 'branch point x = ' + complexText(z), color: '#ffffff', r: 4 }));
+  return { lines, points };
+}
+function ellipticInfo({ a, b }) {
+  const disc = -16 * (4 * a * a * a + 27 * b * b);
+  const kind = Math.abs(disc) < 1e-9 ? 'singular (the torus is pinched)'
+    : disc > 0 ? 'the real curve has two pieces' : 'the real curve has one piece';
+  return `<div><code>y^2 = x^3 ${a < 0 ? '-' : '+'} ${fmt(Math.abs(a))} x ${b < 0 ? '-' : '+'} ${fmt(Math.abs(b))}</code></div>` +
+    `<div>discriminant <b>${fmt(disc)}</b>: ${kind}</div>` +
+    '<div>With x and y complex the curve is a surface: a torus (a ring) with one point at infinity missing.</div>';
+}
+
+// Spacetime (x, y, z, t), units where light moves 1 per 1. A boost with velocity (vx, vy).
+function lorentz([x, y, z, t], vx, vy) {
+  const v2 = vx * vx + vy * vy;
+  if (v2 < 1e-12) return [x, y, z, t];
+  const g = 1 / Math.sqrt(1 - v2), vr = vx * x + vy * y;
+  const k = (g - 1) * vr / v2 - g * t;
+  return [x + k * vx, y + k * vy, z, g * (t - vr)];
+}
+const MOVER_SPEED = 0.6;
+function buildSpacetime({ vx, vy }) {
+  const B = (e) => lorentz(e, vx, vy);
+  const lines = [], points = [];
+  const cone = 'rgba(255,213,74,0.75)';
+  // The light cone is the same set of events for every observer, so it is drawn as it is.
+  for (let k = 0; k < 16; k++) {
+    const a = TAU * k / 16;
+    lines.push({ pts: sampleRange(-3, 3, 2, (s) => [s * Math.cos(a), s * Math.sin(a), 0, s]), color: cone, width: 1.2 });
+  }
+  for (const t of [-3, -2, -1, 1, 2, 3]) {
+    lines.push({ pts: sampleRange(0, TAU, 72, (a) => [Math.abs(t) * Math.cos(a), Math.abs(t) * Math.sin(a), 0, t]), color: cone, width: 1.2 });
+  }
+  // Everything else is sampled finely so that clipping trims it instead of dropping it after a boost.
+  // "Now" for the observer at rest: the plane t = 0.
+  for (let g = -3; g <= 3; g++) {
+    lines.push({ pts: sampleRange(-3, 3, 25, (s) => B([s, g, 0, 0])), color: 'rgba(90,169,255,0.6)', width: 1 });
+    lines.push({ pts: sampleRange(-3, 3, 25, (s) => B([g, s, 0, 0])), color: 'rgba(90,169,255,0.6)', width: 1 });
+  }
+  lines.push({ pts: sampleRange(-3.5, 3.5, 36, (t) => B([0, 0, 0, t])), color: '#4dd4ac', width: 3 });
+  for (let t = -3; t <= 3; t++) points.push({ p: B([0, 0, 0, t]), label: `A t=${t}`, color: '#4dd4ac', r: 4 });
+  const gm = 1 / Math.sqrt(1 - MOVER_SPEED * MOVER_SPEED);
+  lines.push({ pts: sampleRange(-3.5, 3.5, 36, (t) => B([MOVER_SPEED * t, 0, 0, t])), color: '#ff6b6b', width: 3 });
+  for (let tau = -2; tau <= 2; tau++) points.push({ p: B([MOVER_SPEED * gm * tau, 0, 0, gm * tau]), label: `B tau=${tau}`, color: '#ff6b6b', r: 4 });
+  points.push({ p: B([2, 0, 0, 1]), label: 'flash 1', color: '#ffffff', r: 5 });
+  points.push({ p: B([-1, 1.5, 0, 2]), label: 'flash 2', color: '#ffffff', r: 5 });
+  return { lines: lines.flatMap((l) => clipPolyline(l.pts, l.color, l.width)), points };
+}
+function spacetimeInfo({ vx, vy }) {
+  const v = Math.hypot(vx, vy), g = 1 / Math.sqrt(1 - v * v);
+  return `<div>your velocity v = (<b>${fmt(vx)}</b>, <b>${fmt(vy)}</b>), |v| = ${fmt(v)} c, gamma = <b>${fmt(g)}</b></div>` +
+    `<div>At vx = ${MOVER_SPEED} the red clock B stands still and A moves. The yellow light cone never moves: every observer measures the same speed of light.</div>` +
+    '<div>Hold <kbd>R</kbd> (t) with <kbd>Q</kbd> (x) or <kbd>W</kbd> (y) and move: time turns along a hyperbola (a boost), not a circle.</div>';
+}
+
+// Qubit states a|0> + b|1> with |a|^2 + |b|^2 = 1: the unit 3-sphere in C^2.
+// A circle (Hopf fibre) holds one physical state: going round it changes only the global phase.
+function hopfFibre(th, ph) {
+  return (al) => [Math.cos(th / 2) * Math.cos(al), Math.cos(th / 2) * Math.sin(al),
+    Math.sin(th / 2) * Math.cos(ph + al), Math.sin(th / 2) * Math.sin(ph + al)];
+}
+function buildHopf() {
+  const lines = [], points = [];
+  const lats = [1, 2, 3].map((k) => Math.PI * k / 4), LON = 12;
+  for (const th of lats) for (let k = 0; k < LON; k++) {
+    const ph = TAU * k / LON;
+    const color = `hsl(${Math.round(360 * k / LON)}, 80%, ${Math.round(42 + 36 * th / Math.PI)}%)`;
+    lines.push({ pts: sampleRange(0, TAU, 160, hopfFibre(th, ph)), color, width: 1.4 });
+  }
+  const named = [['|0>', 0, 0], ['|1>', Math.PI, 0], ['|+>', Math.PI / 2, 0], ['|->', Math.PI / 2, Math.PI],
+    ['|+i>', Math.PI / 2, Math.PI / 2], ['|-i>', Math.PI / 2, 3 * Math.PI / 2]];
+  for (const [label, th, ph] of named) {
+    const f = hopfFibre(th, ph);
+    lines.push({ pts: sampleRange(0, TAU, 160, f), color: '#ffffff', width: 2.6 });
+    points.push({ p: f(0.3), label, color: '#ffffff', r: 4 });
+  }
+  return { lines, points };
+}
+
+const nFamily = (title, axesName, makeScene, maxN) => ({
+  group: 'Higher dimensions',
+  title,
+  dim: 5,
+  dimOf: (p) => Math.round(p.n),
+  axes: Array.from({ length: MAX_DIM }, (_, i) => `${axesName}${i + 1}`),
+  params: [{ key: 'n', label: 'n', min: 2, max: maxN, step: 1, value: 5 }],
+  paramTitle: 'Dimension',
+  build: (p) => makeScene(Math.round(p.n)),
+  defaultView: (p) => tilt(identityCols(Math.round(p.n)), 0.5, 0.4, 0.4),
+  presets: [],
+  legend: [],
+});
+
+const DATASETS = {
+  quadratic: {
+    group: 'Complex functions',
+    title: 'Complex quadratic f(z) = z^2 + bz + c (4D)',
+    dim: 4,
+    axes: ['Re z', 'Im z', 'Re f(z)', 'Im f(z)'],
+    params: [{ key: 'b', label: 'b', min: -3, max: 3, step: 0.05, value: 0 }, { key: 'c', label: 'c', min: -3, max: 3, step: 0.05, value: 1 }],
+    paramTitle: 'f(z) = z^2 + b z + c',
+    info: quadraticInfo,
+    build: buildQuadratic,
+    defaultView: () => tilt(colsFromRows(4, [0, 2, 1, 3]), 0.6, 0.4, 0),
+    presets: [
+      { name: 'Classic 3D', view: () => tilt(colsFromRows(4, [0, 2, 1, 3]), 0.6, 0.4, 0) },
+      { name: 'Real parabola (Re z | Re f)', view: () => colsFromRows(4, [0, 2, 1, 3]) },
+      { name: 'Phantom parabola (Im z | Re f)', view: () => colsFromRows(4, [1, 2, 0, 3]) },
+      { name: 'Input plane (Re z | Im z)', view: () => colsFromRows(4, [0, 1, 2, 3]) },
+      { name: 'Output plane (Re f | Im f)', view: () => colsFromRows(4, [2, 3, 0, 1]) },
+    ],
+    legend: [
+      ['sw', 'var(--accent)', 'Real parabola: real input, real output'],
+      ['sw', 'var(--phantom)', 'Phantom parabola: input Re z = -b/2, output still real'],
+      ['dot', '#ffffff', 'Roots: f(z) = 0'],
+    ],
+  },
+  elliptic: {
+    group: 'Complex functions',
+    title: 'Elliptic curve y^2 = x^3 + ax + b over C (4D)',
+    dim: 4,
+    axes: ['Re x', 'Im x', 'Re y', 'Im y'],
+    params: [{ key: 'a', label: 'a', min: -3, max: 3, step: 0.05, value: -1 }, { key: 'b', label: 'b', min: -3, max: 3, step: 0.05, value: 0.5 }],
+    paramTitle: 'y^2 = x^3 + a x + b',
+    info: ellipticInfo,
+    build: buildElliptic,
+    defaultView: () => tilt(colsFromRows(4, [0, 2, 1, 3]), 0.6, 0.4, 0),
+    presets: [
+      { name: 'Classic 3D', view: () => tilt(colsFromRows(4, [0, 2, 1, 3]), 0.6, 0.4, 0) },
+      { name: 'Real curve (Re x | Re y)', view: () => colsFromRows(4, [0, 2, 1, 3]) },
+      { name: 'Input plane (Re x | Im x)', view: () => colsFromRows(4, [0, 1, 2, 3]) },
+    ],
+    legend: [
+      ['sw', 'var(--accent)', 'The real curve: x and y both real'],
+      ['dot', '#ffffff', 'Branch points: x^3 + ax + b = 0 (there y = 0)'],
+    ],
+  },
+  calabiyau: {
+    group: 'Physics',
+    title: 'String theory: Calabi-Yau slice z1^n + z2^n = 1 (4D)',
+    dim: 4,
+    axes: ['Re z1', 'Im z1', 'Re z2', 'Im z2'],
+    params: [{ key: 'n', label: 'n', min: 2, max: 6, step: 1, value: 5 }],
+    paramTitle: 'z1^n + z2^n = 1',
+    info: ({ n }) => `<div>${Math.round(n) ** 2} patches, one colour each. With n = 5 this is the picture of the six hidden dimensions of string theory that books show: a 2D slice of the quintic Calabi-Yau space, after A. J. Hanson.</div>` +
+      '<div>Hold <kbd>W</kbd>+<kbd>R</kbd> (Im z1, Im z2) and move to turn the hidden mix.</div>',
+    fixedColors: true,
+    build: buildCalabiYau,
+    defaultView: () => tilt(calabiYauView(), 0.35, 0.25, 0),
+    presets: [
+      { name: 'Classic view', view: () => tilt(calabiYauView(), 0.35, 0.25, 0) },
+      { name: 'Face on (Re z1 | Re z2)', view: () => calabiYauView() },
+    ],
+    legend: [['sw', 'hsl(0, 75%, 62%)', 'Each colour is one patch (k1, k2)']],
+  },
+  spacetime: {
+    group: 'Physics',
+    title: 'Relativity: spacetime and the Lorentz boost (4D)',
+    dim: 4,
+    axes: ['x', 'y', 'z', 't'],
+    boost: { time: 3, space: { 0: 'vx', 1: 'vy' } },
+    params: [{ key: 'vx', label: 'vx', min: -0.95, max: 0.95, step: 0.01, value: 0 }, { key: 'vy', label: 'vy', min: -0.95, max: 0.95, step: 0.01, value: 0 }],
+    paramTitle: 'Your velocity (c = 1)',
+    info: spacetimeInfo,
+    fixedColors: true,
+    build: buildSpacetime,
+    defaultView: () => tilt(colsFromRows(4, [0, 3, 1, 2]), 0.45, 0.25, 0),
+    presets: [
+      { name: 'Tilted 3D (x, y, t)', view: () => tilt(colsFromRows(4, [0, 3, 1, 2]), 0.45, 0.25, 0) },
+      { name: 'Spacetime diagram (x | t)', view: () => colsFromRows(4, [0, 3, 1, 2]) },
+    ],
+    legend: [
+      ['sw', 'rgba(255,213,74,0.9)', 'Light cone: where light from the origin goes'],
+      ['sw', 'rgba(90,169,255,0.9)', '"Now" (t = 0) of the observer at rest'],
+      ['sw', '#4dd4ac', 'Clock A at rest; dots every 1 of its time'],
+      ['sw', '#ff6b6b', `Clock B moving at ${MOVER_SPEED} c; dots every 1 of its own time`],
+    ],
+  },
+  hopf: {
+    group: 'Physics',
+    title: 'Quantum: qubit states and the Hopf fibration (4D)',
+    dim: 4,
+    axes: ['Re a', 'Im a', 'Re b', 'Im b'],
+    stereo: true,
+    fixedColors: true,
+    info: () => '<div>A qubit a|0> + b|1> is a point on the 3-sphere |a|^2 + |b|^2 = 1. Each circle is one physical state: going round it changes only the global phase. Any two circles are linked.</div>' +
+      '<div>Shown by stereographic projection from view axis 4. Hold <kbd>R</kbd> and move to move the projection pole.</div>',
+    build: buildHopf,
+    defaultView: () => tilt(identityCols(4), 0.4, 0.5, 0.3),
+    presets: [],
+    legend: [
+      ['sw', '#ffffff', 'Named states |0>, |1>, |+>, |->, |+i>, |-i>'],
+      ['sw', 'hsl(36, 80%, 60%)', 'Colour: direction on the Bloch sphere (hue = phase, light = latitude)'],
+    ],
+  },
+  cell5: { group: '4D regular polytopes', title: '5-cell (simplex, 5 vertices)', dim: 4, axes: ['X', 'Y', 'Z', 'W'], build: POLYTOPES.cell5, defaultView: () => tilt(identityCols(4), 0.5, 0.4, 0.45), presets: [], legend: [] },
+  tesseract: { group: '4D regular polytopes', title: '8-cell (tesseract, 16 vertices)', dim: 4, axes: ['X', 'Y', 'Z', 'W'], build: POLYTOPES.cell8, defaultView: () => tilt(identityCols(4), 0.5, 0.4, 0.45), presets: [], legend: [] },
+  cell16: { group: '4D regular polytopes', title: '16-cell (8 vertices)', dim: 4, axes: ['X', 'Y', 'Z', 'W'], build: POLYTOPES.cell16, defaultView: () => tilt(identityCols(4), 0.5, 0.4, 0.45), presets: [], legend: [] },
+  cell24: { group: '4D regular polytopes', title: '24-cell (only in 4D, 24 vertices)', dim: 4, axes: ['X', 'Y', 'Z', 'W'], build: POLYTOPES.cell24, defaultView: () => tilt(identityCols(4), 0.5, 0.4, 0.45), presets: [], legend: [] },
+  cell120: { group: '4D regular polytopes', title: '120-cell (600 vertices)', dim: 4, axes: ['X', 'Y', 'Z', 'W'], build: POLYTOPES.cell120, defaultView: () => tilt(identityCols(4), 0.5, 0.4, 0.45), presets: [], legend: [] },
+  cell600: { group: '4D regular polytopes', title: '600-cell (120 vertices)', dim: 4, axes: ['X', 'Y', 'Z', 'W'], build: POLYTOPES.cell600, defaultView: () => tilt(identityCols(4), 0.5, 0.4, 0.45), presets: [], legend: [] },
+  klein: {
+    group: 'Surfaces in 4D',
+    title: 'Klein bottle (no self-crossing in 4D)',
+    dim: 4,
+    axes: ['X', 'Y', 'Z', 'W'],
+    info: () => '<div>In 3D a Klein bottle must pass through itself. In 4D it does not. In the X, Y, Z shadow the yellow circle of the tube is squashed into a line: there the surface meets itself. Press "Turn W in" (or hold <kbd>R</kbd> and move): the yellow circle opens, and the pink one squashes instead. No 3D shadow keeps the tube round everywhere; in 4D it is round everywhere.</div>',
+    build: buildKlein,
+    defaultView: () => tilt(identityCols(4), 0.5, 0.6, 0),
+    presets: [
+      { name: '3D shadow (X, Y, Z)', view: () => tilt(identityCols(4), 0.5, 0.6, 0) },
+      { name: 'Turn W in (X, Y, W)', view: () => tilt(colsFromRows(4, [0, 1, 3, 2]), 0.5, 0.6, 0) },
+    ],
+    legend: [
+      ['sw', 'var(--accent)', 'Tube circle at the -X side (flat in X, Y, Z)'],
+      ['sw', 'var(--phantom)', 'Tube circle at the +X side (flat in X, Y, W)'],
+    ],
+  },
+  clifford: {
+    group: 'Surfaces in 4D',
+    title: 'Clifford torus (flat torus on the 3-sphere)',
+    dim: 4,
+    axes: ['X', 'Y', 'Z', 'W'],
+    stereo: true,
+    info: () => '<div>Every point is (cos a, sin a, cos b, sin b) / sqrt 2. The torus is flat, and it splits the 3-sphere into two equal solid tori. Stereographic projection shows it as a ring; hold <kbd>R</kbd> and move to turn it inside out.</div>',
+    build: buildClifford,
+    defaultView: () => tilt(identityCols(4), 0.3, 0.6, 0),
+    presets: [],
+    legend: [],
+  },
+  ncube: nFamily('n-cube (hypercube, n up to 10)', 'x', (n) => { const v = scaleTo(cubeVerts(n), POLY_RADIUS); return polytopeScene(v, cubeEdges(n), 1, 2); }, 10),
+  nsimplex: nFamily('n-simplex (n up to 12)', 'x', (n) => { const v = scaleTo(simplexVerts(n), POLY_RADIUS); return polytopeScene(v, allPairsBut(n + 1, () => false), 1, 3); }, 12),
+  northoplex: nFamily('n-orthoplex (cross-polytope, n up to 12)', 'x', (n) => { const v = scaleTo(orthoplexVerts(n), POLY_RADIUS); return polytopeScene(v, allPairsBut(2 * n, (a, b) => (a >> 1) === (b >> 1)), 1, 3); }, 12),
+  e8: {
+    group: 'Higher dimensions',
+    title: 'E8 (8D, 240 roots, 6720 edges)',
+    dim: 8,
+    axes: ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8'],
+    info: () => '<div>The 240 roots of the Lie group E8, joined to their nearest neighbours. Seen on the Coxeter plane they fall on 8 rings of 30: the famous picture. Turn any axis to leave it, then press the view button to come back.</div>',
+    flat: true,
+    fixedColors: true,
+    build: buildE8,
+    defaultView: () => viewFromBasis(8, coxeterPlane(E8_SIMPLE, 30)),
+    presets: [
+      { name: 'Coxeter plane (famous picture)', view: () => viewFromBasis(8, coxeterPlane(E8_SIMPLE, 30)) },
+      { name: 'Plain axes (e1, e2, e3)', view: () => tilt(identityCols(8), 0.5, 0.4, 0.3) },
+    ],
+    legend: [['dot', '#f7d154', 'Colour: which of the 8 rings of 30 a root lies on']],
+  },
+};
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+const state = {
+  key: 'quadratic',
+  dim: 4,
+  cols: identityCols(4),
+  scene: { lines: [], points: [] },
+  paramsBy: {},        // slider values, per space
+  hiddenGroups: new Set(),
+  held: [],            // data axes, in press order
+  latched: new Set(),  // axes locked by a tap on their key
+  movedSincePress: false,
+  dragging: false,
+  locked: false,
+  spin: false,
+  perspective: true,
+  zoom: 1,
+  anim: null,
+  dirty: true,
+  labels: 'auto',      // auto | all | off
+  lines: 'all',        // all | lit | off (links between points)
+  focus: [0, 0, 0, 0], // data point at the centre of the screen
+  focusAnim: null,
+  hover: -1,           // index of the point under the pointer
+  find: '',            // lower-case text typed into Find
+  shown: [],           // last screen positions of the points
+};
+
+const GROUP_COLORS = ['#ffd54a', '#5aa9ff', '#4dd4ac', '#ff6b6b', '#c38bff', '#ffb347',
+                      '#5fe0e6', '#ff8fd0', '#9be15d', '#d0d6e0', '#8fa7ff', '#ff8a65'];
+const AUTO_LABEL_LIMIT = 80;   // above this many points on screen, "auto" names only the lit ones
+const ZOOM_MIN = 0.2;
+const ZOOM_MAX = 400;
+const FLY_ZOOM = 4;            // a double tap zooms in at least this far
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('view');
+const ctx = canvas.getContext('2d');
+let cssW = 1, cssH = 1, dpr = 1;
+
+function dataset() { return DATASETS[state.key]; }
+
+// Slider values of the current space (created from the defaults on first use).
+function paramsOf(key = state.key) {
+  if (!state.paramsBy[key]) {
+    state.paramsBy[key] = {};
+    for (const p of DATASETS[key].params || []) state.paramsBy[key][p.key] = p.value;
+  }
+  return state.paramsBy[key];
+}
+
+function rebuildScene() {
+  state.scene = dataset().build(paramsOf());
+  state.dirty = true;
+}
+
+// Put the view back to the space's starting view (its dimension may follow a slider).
+function resetSpaceView() {
+  const ds = dataset(), p = paramsOf();
+  state.dim = ds.dimOf ? ds.dimOf(p) : ds.dim;
+  state.cols = ds.defaultView(p);
+  state.held = [];
+  state.latched = new Set();
+  state.anim = null;
+  state.hover = -1;
+  state.focus = new Array(state.dim).fill(0);
+  state.focusAnim = null;
+  state.zoom = 1;
+}
+
+function selectDataset(key) {
+  state.key = key;
+  state.hiddenGroups = new Set();
+  const ds = dataset();
+  resetSpaceView();
+  // A space whose picture depends on exact distances (E8 rings) starts without perspective.
+  state.perspective = !ds.flat;
+  $('btnPersp').classList.toggle('on', state.perspective);
+  buildSliders();
+  $('presetBox').hidden = !ds.presets.length;
+  const box = $('presets');
+  box.innerHTML = '';
+  for (const pr of ds.presets) {
+    const btn = document.createElement('button');
+    btn.textContent = pr.name;
+    btn.addEventListener('click', () => animateTo(pr.view(paramsOf())));
+    box.appendChild(btn);
+  }
+  $('nearBox').hidden = !ds.vectors;
+  $('near').innerHTML = '';
+  nearFor = -2;
+  renderLegend();
+  buildKeys();
+  rebuildScene();
+  updateInfo();
+  updateHud();
+}
+
+function buildSliders() {
+  const ds = dataset(), p = paramsOf();
+  const defs = ds.params || [];
+  $('params').hidden = !defs.length;
+  $('paramTitle').textContent = ds.paramTitle || '';
+  const box = $('sliders');
+  box.innerHTML = '';
+  for (const def of defs) {
+    const row = document.createElement('div');
+    row.className = 'slider';
+    row.innerHTML = `<span></span><input type="range" id="param-${def.key}" min="${def.min}" max="${def.max}" step="${def.step}"><output></output>`;
+    row.querySelector('span').textContent = def.label;
+    const input = row.querySelector('input');
+    input.value = p[def.key];
+    input.addEventListener('input', () => {
+      p[def.key] = parseFloat(input.value);
+      if (ds.dimOf && ds.dimOf(p) !== state.dim) { resetSpaceView(); buildKeys(); }
+      rebuildScene(); updateInfo(); updateHud();
+    });
+    box.appendChild(row);
+  }
+  syncSliders();
+}
+
+// Show the current values on the sliders (a boost can change them from the keys).
+function syncSliders() {
+  const ds = dataset(), p = paramsOf();
+  for (const def of ds.params || []) {
+    const input = $('param-' + def.key);
+    if (!input) continue;
+    input.value = p[def.key];
+    input.nextElementSibling.textContent = def.step >= 1 ? String(Math.round(p[def.key])) : fmt(p[def.key]);
+  }
+}
+
+function animateTo(target) {
+  state.anim = { from: cloneCols(state.cols), to: target, t0: performance.now(), dur: 700 };
+}
+
+// ---------------------------------------------------------------------------
+// Panel
+// ---------------------------------------------------------------------------
+function buildKeys() {
+  const box = $('keys');
+  box.innerHTML = '';
+  const ds = dataset();
+  KEY_LABELS.forEach((label, i) => {
+    const div = document.createElement('div');
+    div.className = 'key' + (i >= state.dim ? ' off' : '');
+    if (i % 4 === 0 && i > 0) div.classList.add(i === 4 ? 'r2' : 'r3');
+    const name = i < state.dim ? ds.axes[i] : '-';
+    div.innerHTML = `<div class="cap" style="color:${i < state.dim ? AXIS_COLORS[i] : 'inherit'}">${label}</div><div class="ax"></div>`;
+    div.querySelector('.ax').textContent = name;
+    div.title = name;
+    if (i < state.dim) attachKeyTouch(div, i);
+    box.appendChild(div);
+  });
+  renderKeys();
+}
+
+function renderKeys() {
+  $('keys').querySelectorAll('.key').forEach((div, i) => {
+    div.classList.toggle('held', state.held.includes(i));
+    div.classList.toggle('latched', state.latched.has(i));
+  });
+}
+
+function holdAxis(k) { if (!state.held.includes(k)) state.held.push(k); }
+function freeAxis(k) { state.held = state.held.filter((x) => x !== k); state.latched.delete(k); }
+
+// A keycap on screen works like the key: hold it while dragging, or tap it to lock it.
+function attachKeyTouch(div, k) {
+  let pressedAt = 0, releasing = false;
+  div.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    div.setPointerCapture(e.pointerId);
+    if (state.latched.has(k)) { releasing = true; freeAxis(k); }
+    else { releasing = false; pressedAt = performance.now(); state.movedSincePress = false; holdAxis(k); }
+    renderKeys(); updateHud();
+  });
+  const up = () => {
+    if (releasing) { releasing = false; return; }
+    if (!state.held.includes(k) || state.latched.has(k)) return;
+    if (performance.now() - pressedAt < 300 && !state.movedSincePress) state.latched.add(k);
+    else freeAxis(k);
+    renderKeys(); updateHud();
+  };
+  div.addEventListener('pointerup', up);
+  div.addEventListener('pointercancel', up);
+}
+
+function renderLegend() {
+  const box = $('legend');
+  box.innerHTML = '';
+  const ds = dataset();
+  const lineText = ds.groups ? 'Line colour: 4th view axis (blue -, grey 0, orange +)' : 'Colour: 4th view axis (blue -, grey 0, orange +)';
+  const groupRows = (ds.groups || []).map((g) => ['group', g.color, `${g.name} (${g.count})`, g.name]);
+  const rows = [...(ds.fixedColors ? [] : [['grad', '', lineText]]), ...groupRows, ...ds.legend];
+  for (const [kind, color, text, groupName] of rows) {
+    const div = document.createElement('div');
+    const sw = document.createElement('span');
+    if (kind === 'grad') sw.className = 'grad';
+    else if (kind === 'dot' || kind === 'group') { sw.className = 'sw'; sw.style.cssText = `width:10px;height:10px;border-radius:50%;background:${color}`; }
+    else { sw.className = 'sw'; sw.style.background = color; }
+    const tx = document.createElement('span');
+    tx.textContent = text;
+    div.append(sw, tx);
+    if (kind === 'group') {
+      // Tap a group to hide or show its points.
+      div.classList.add('toggle');
+      div.classList.toggle('off', state.hiddenGroups.has(groupName));
+      div.title = 'Hide or show this group';
+      div.addEventListener('click', () => {
+        if (state.hiddenGroups.has(groupName)) state.hiddenGroups.delete(groupName);
+        else state.hiddenGroups.add(groupName);
+        div.classList.toggle('off', state.hiddenGroups.has(groupName));
+        nearFor = -2;
+        state.dirty = true;
+      });
+    }
+    box.appendChild(div);
+  }
+  if (ds.groups) {
+    const hint = document.createElement('p');
+    hint.className = 'muted';
+    hint.style.fontSize = '13px';
+    hint.textContent = 'Tap a group to hide or show it.';
+    box.appendChild(hint);
+  }
+}
+
+function updateInfo() {
+  const ds = dataset();
+  syncSliders();
+  $('info').hidden = !ds.info;
+  if (ds.info) $('info').innerHTML = ds.info(paramsOf());
+}
+
+// The closest points to the lit one, by distance in every dimension of the data.
+let nearFor = -2;
+function updateNearby() {
+  const ds = dataset();
+  if (!ds.vectors || nearFor === state.hover) return;
+  nearFor = state.hover;
+  const box = $('near');
+  box.innerHTML = '';
+  if (state.hover < 0) return;
+  const me = ds.vectors[state.hover];
+  const ranked = ds.vectors.map((v, i) => [i, Math.sqrt(sq(v, me))])
+    .filter(([i]) => i !== state.hover && !state.hiddenGroups.has(state.scene.points[i].group))
+    .sort((a, b) => a[1] - b[1]).slice(0, 10);
+  for (const [i, d] of ranked) {
+    const btn = document.createElement('button');
+    btn.innerHTML = '<span></span><span></span>';
+    btn.firstChild.textContent = state.scene.points[i].label;
+    btn.lastChild.textContent = d.toFixed(2);
+    btn.addEventListener('click', () => {
+      state.hover = i;
+      flyTo(ds.places[i], Math.max(state.zoom, FLY_ZOOM));
+    });
+    box.appendChild(btn);
+  }
+}
+
+function modeText() {
+  const ds = dataset();
+  const name = (k) => `<b style="color:${AXIS_COLORS[k]}">${KEY_LABELS[k]}</b> ${ds.axes[k]}`;
+  const h = state.held;
+  let s;
+  if (h.length === 0) s = 'Move: turn in 3D (drag, or hold axis keys)';
+  else if (h.length === 1) s = `Swing ${name(h[0])} toward the pointer`;
+  else if (boostAxis() >= 0) s = `Boost along ${name(boostAxis())}: time turns along a hyperbola`;
+  else s = `Turn the plane ${name(h[0])} / ${name(h[1])}`;
+  if (state.locked) s += ' &nbsp; <span class="travel">TRAVEL MODE - Esc to leave</span>';
+  return s;
+}
+
+function updateHud() { $('hud').innerHTML = modeText(); }
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+function pxPerUnit() { return Math.min(cssW, cssH) / (2 * VIEW_RADIUS) * state.zoom; }
+
+// The view turns around state.focus, the data point at the centre of the screen.
+// A space with "stereo" (points on the unit 3-sphere) is drawn by stereographic
+// projection from the pole of view axis 4, and the focus then shifts the picture.
+function project(p) {
+  const n = state.dim, cols = state.cols, focus = state.focus;
+  const stereo = dataset().stereo && n >= 4;
+  let v = new Array(n).fill(0);
+  for (let j = 0; j < n; j++) {
+    const x = stereo ? p[j] : p[j] - (focus[j] || 0);
+    if (!x) continue;
+    const col = cols[j];
+    for (let i = 0; i < n; i++) v[i] += x * col[i];
+  }
+  if (stereo) {
+    const d = 1 - v[3];
+    if (d < 0.02) return { x: NaN, y: NaN, depth: 0, hidden: 0, bad: true };
+    const k = STEREO_SCALE / d;
+    const fv = new Array(3).fill(0);
+    for (let j = 0; j < n; j++) for (let i = 0; i < 3; i++) fv[i] += (focus[j] || 0) * cols[j][i];
+    v = [v[0] * k - fv[0], v[1] * k - fv[1], v[2] * k - fv[2], v[3]];
+  }
+  const depth = n >= 3 ? v[2] : 0;
+  const hidden = n >= 4 ? v[3] : 0;
+  let f = 1;
+  if (state.perspective && n >= 3) f = CAMERA_DISTANCE / Math.max(CAMERA_DISTANCE - depth, 1.5);
+  const scale = pxPerUnit();
+  return { x: cssW / 2 + v[0] * scale * f, y: cssH / 2 - v[1] * scale * f, depth, hidden };
+}
+
+// Move the view so the content follows the pointer by (dx, dy) pixels.
+function panBy(dx, dy) {
+  const s = pxPerUnit(), n = state.dim;
+  for (let j = 0; j < n; j++) state.focus[j] -= (dx * state.cols[j][0] - dy * state.cols[j][1]) / s;
+  state.focusAnim = null;
+  state.dirty = true;
+}
+
+// Zoom by factor, keeping the content under canvas point (sx, sy) where it is.
+function zoomAt(factor, sx, sy) {
+  const before = pxPerUnit();
+  const z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, state.zoom * factor));
+  if (z === state.zoom) return;
+  state.zoom = z;
+  const k = 1 - pxPerUnit() / before;
+  panBy((sx - cssW / 2) * k, (sy - cssH / 2) * k);
+}
+
+// Glide the centre of the view to a data point (and zoom in a little).
+function flyTo(target, zoom) {
+  state.focusAnim = {
+    from: state.focus.slice(), to: target.slice(), zoomFrom: state.zoom, zoomTo: zoom,
+    t0: performance.now(), dur: 650,
+  };
+}
+
+function hiddenRgb(t) {
+  const grey = [150, 160, 175], neg = [70, 150, 255], pos = [255, 150, 60];
+  const end = t < 0 ? neg : pos, a = Math.min(1, Math.abs(t));
+  return grey.map((g, i) => Math.round(g + (end[i] - g) * a));
+}
+
+function depthAlpha(depth) {
+  return Math.max(0.15, Math.min(1, 0.55 + depth / 8));
+}
+
+function resolveColor(color) {
+  if (color === 'accent') return '#ffd54a';
+  if (color === 'phantom') return '#ff5fd2';
+  return color;
+}
+
+function drawAxes() {
+  const ds = dataset(), n = state.dim;
+  if (ds.stereo) return;   // straight axes do not survive a stereographic projection
+  ctx.lineWidth = 1.5;
+  ctx.font = '13px system-ui, sans-serif';
+  for (let j = 0; j < n; j++) {
+    const pPlus = unit(n, j).map((x) => x * AXIS_LENGTH);
+    const pMinus = pPlus.map((x) => -x);
+    const a = project(pPlus), b = project(pMinus), o = project(new Array(n).fill(0));
+    const visible = Math.hypot(state.cols[j][0], state.cols[j][1]);
+    ctx.globalAlpha = 0.25 + 0.65 * visible;
+    ctx.strokeStyle = AXIS_COLORS[j];
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = AXIS_COLORS[j];
+    // An axis that points into the hidden directions keeps its label off the crowd at the origin.
+    if (visible > 0.2) ctx.fillText(`${KEY_LABELS[j]} ${ds.axes[j]}`, a.x + 5, a.y - 5);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawLines() {
+  const buckets = new Map();
+  const fixed = [];
+  const pts = state.scene.points, hiddenGroups = state.hiddenGroups;
+  const far = 3 * (cssW + cssH);
+  // A segment through the projection pole (or off to infinity) is not drawn.
+  const broken = (p, q) => p.bad || q.bad || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > far;
+  for (const line of state.scene.lines) {
+    if (line.ends && hiddenGroups.size && line.ends.some((i) => hiddenGroups.has(pts[i].group))) continue;
+    const touchesHover = line.ends && state.hover >= 0 && line.ends.includes(state.hover);
+    // The Lines button thins the links between points; a function mesh always stays.
+    if (line.ends && state.lines !== 'all' && !(state.lines === 'lit' && touchesHover)) continue;
+    const sp = line.pts.map(project);
+    if (touchesHover) {
+      fixed.push({ sp, color: '#ffffff', width: 2 });
+      continue;
+    }
+    if (line.color) { fixed.push({ sp, color: resolveColor(line.color), width: line.width }); continue; }
+    for (let i = 1; i < sp.length; i++) {
+      const p = sp[i - 1], q = sp[i];
+      if (broken(p, q)) continue;
+      const t = ((p.hidden + q.hidden) / 2) / HIDDEN_RANGE;
+      const tb = Math.round((Math.max(-1, Math.min(1, t)) + 1) * 8);       // 0..16
+      const ab = Math.min(3, Math.floor(depthAlpha((p.depth + q.depth) / 2) * 4)); // 0..3
+      const key = tb * 8 + ab * 2 + (line.width > 1 ? 1 : 0);
+      let arr = buckets.get(key);
+      if (!arr) { arr = []; buckets.set(key, arr); }
+      arr.push(p.x, p.y, q.x, q.y);
+    }
+  }
+  for (const [key, arr] of buckets) {
+    const tb = Math.floor(key / 8), ab = Math.floor((key % 8) / 2), wide = key % 2;
+    const [r, g, b] = hiddenRgb(tb / 8 - 1);
+    ctx.strokeStyle = `rgba(${r},${g},${b},${0.2 + ab * 0.2})`;
+    ctx.lineWidth = wide ? 2 : 1;
+    ctx.beginPath();
+    for (let i = 0; i < arr.length; i += 4) { ctx.moveTo(arr[i], arr[i + 1]); ctx.lineTo(arr[i + 2], arr[i + 3]); }
+    ctx.stroke();
+  }
+  // Lines of one colour and width go into one path (E8 alone has 6720).
+  const byStyle = new Map();
+  for (const f of fixed) {
+    const key = f.color + '|' + f.width;
+    if (!byStyle.has(key)) byStyle.set(key, []);
+    byStyle.get(key).push(f.sp);
+  }
+  for (const [key, list] of byStyle) {
+    const [color, width] = key.split('|');
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Number(width);
+    ctx.beginPath();
+    for (const sp of list) {
+      sp.forEach((p, i) => {
+        if (p.bad) return;
+        if (i && !broken(sp[i - 1], p)) ctx.lineTo(p.x, p.y);
+        else ctx.moveTo(p.x, p.y);
+      });
+    }
+    ctx.stroke();
+  }
+}
+
+// Points that are lit: the one under the pointer, its neighbours, and Find matches.
+function litPoints() {
+  const lit = new Set();
+  const pts = state.scene.points;
+  if (state.hover >= 0 && state.hover < pts.length) {
+    lit.add(state.hover);
+    const nb = dataset().neighbors;
+    if (nb) for (const j of nb[state.hover] || []) lit.add(j);
+  }
+  if (state.find) pts.forEach((pt, i) => { if (pt.label.toLowerCase().includes(state.find)) lit.add(i); });
+  return lit;
+}
+
+function drawPoints() {
+  const pts = state.scene.points;
+  const lit = litPoints();
+  const dimmed = lit.size > 0;
+  const gone = { x: NaN, y: NaN, depth: -1e9, hidden: 0, bad: true };
+  const shown = pts.map((pt) => (state.hiddenGroups.has(pt.group) ? gone : project(pt.p)));
+  state.shown = shown;
+  const onScreen = (s) => s.x >= -20 && s.x <= cssW + 20 && s.y >= -20 && s.y <= cssH + 20;
+  const visibleCount = shown.filter(onScreen).length;
+  // "auto" names every point once few enough are on screen, so zooming in brings the names out.
+  const nameOthers = state.labels === 'all' || (state.labels === 'auto' && visibleCount <= AUTO_LABEL_LIMIT);
+
+  // Dots: far first, lit on top.
+  const order = pts.map((_, i) => i)
+    .sort((a, b) => (lit.has(a) - lit.has(b)) || (shown[a].depth - shown[b].depth));
+  for (const i of order) {
+    const pt = pts[i], s = shown[i];
+    if (!onScreen(s)) continue;
+    let color = pt.color;
+    if (!color) { const [r, g, b] = hiddenRgb(s.hidden / HIDDEN_RANGE); color = `rgb(${r},${g},${b})`; }
+    const on = lit.has(i);
+    ctx.globalAlpha = dimmed && !on ? 0.35 : depthAlpha(s.depth) * 0.5 + 0.5;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(s.x, s.y, on ? pt.r + 2 : pt.r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Names: the pointed point first, then lit ones, then the nearest. A name that
+  // would overlap one already written is left out.
+  const placed = [];
+  const fits = (b) => placed.every((q) => b.x1 < q.x0 || b.x0 > q.x1 || b.y1 < q.y0 || b.y0 > q.y1);
+  const named = order.filter((i) => pts[i].label && (lit.has(i) || nameOthers) && onScreen(shown[i]))
+    .sort((a, b) => ((b === state.hover) - (a === state.hover)) || (lit.has(b) - lit.has(a)) || (shown[b].depth - shown[a].depth));
+  ctx.lineJoin = 'round';
+  for (const i of named) {
+    const pt = pts[i], s = shown[i], pointed = i === state.hover;
+    ctx.font = pointed ? 'bold 15px system-ui, sans-serif' : '13px system-ui, sans-serif';
+    const x = s.x + pt.r + 4, y = s.y + 4;
+    const box = { x0: x - 2, y0: y - (pointed ? 15 : 13), x1: x + ctx.measureText(pt.label).width + 2, y1: y + 4 };
+    if (!pointed && !fits(box)) continue;
+    placed.push(box);
+    ctx.globalAlpha = lit.has(i) || !dimmed ? 1 : 0.35;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(11,14,20,0.85)';
+    ctx.strokeText(pt.label, x, y);
+    ctx.fillStyle = pointed ? '#ffffff' : '#e6ebf2';
+    ctx.fillText(pt.label, x, y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function pickPoint(x, y) {
+  let best = -1, bestD = 12 * 12;
+  state.shown.forEach((s, i) => {
+    if (!s) return;
+    const d = (s.x - x) ** 2 + (s.y - y) ** 2;
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  return best;
+}
+
+function drawCompass() {
+  const n = state.dim, r = 44, cx = 62, cy = cssH - 62;
+  ctx.strokeStyle = '#2a3446'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  for (let j = 0; j < n; j++) {
+    const c = state.cols[j];
+    const x = cx + c[0] * r, y = cy - c[1] * r;
+    ctx.strokeStyle = AXIS_COLORS[j]; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
+    ctx.fillStyle = AXIS_COLORS[j];
+    ctx.fillText(KEY_LABELS[j], x + (c[0] >= 0 ? 3 : -11), y + (c[1] >= 0 ? -3 : 11));
+  }
+  ctx.fillStyle = '#9aa6b8'; ctx.font = '12px system-ui, sans-serif';
+  ctx.fillText('axes on screen (short = hidden)', cx - r, cy + r + 16);
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b0e14';
+  ctx.fillRect(0, 0, cssW, cssH);
+  drawAxes();
+  drawLines();
+  drawPoints();
+  drawCompass();
+}
+
+function resize() {
+  const r = $('stage').getBoundingClientRect();
+  dpr = window.devicePixelRatio || 1;
+  cssW = Math.max(1, r.width); cssH = Math.max(1, r.height);
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  state.dirty = true;
+}
+
+// ---------------------------------------------------------------------------
+// Motion
+// ---------------------------------------------------------------------------
+// In spacetime, holding the time key with a space key boosts instead of turning.
+// Returns that space axis, or -1.
+function boostAxis() {
+  const b = dataset().boost, h = state.held;
+  if (!b || h.length < 2 || !h.includes(b.time)) return -1;
+  const k = h.find((x) => x !== b.time);
+  return b.space[k] ? k : -1;
+}
+
+function boostBy(axis, amount) {
+  const p = paramsOf(), key = dataset().boost.space[axis];
+  const rapidity = Math.atanh(Math.max(-0.99, Math.min(0.99, p[key]))) + amount;
+  p[key] = Math.tanh(rapidity);
+  const speed = Math.hypot(p.vx, p.vy);
+  if (speed > 0.95) { p.vx *= 0.95 / speed; p.vy *= 0.95 / speed; }
+  rebuildScene(); updateInfo();
+}
+
+function applyMotion(dx, dy) {
+  if (!dx && !dy) return;
+  state.anim = null;
+  state.movedSincePress = true;
+  const n = state.dim, cols = state.cols, h = state.held;
+  const boosting = boostAxis();
+  if (boosting >= 0) { boostBy(boosting, (dx - dy) * TURN_PER_PIXEL * 0.5); return; }
+  if (h.length === 0) {
+    if (n >= 3) {
+      rotateView(cols, unit(n, 2), unit(n, 0), dx * TURN_PER_PIXEL);
+      rotateView(cols, unit(n, 2), unit(n, 1), -dy * TURN_PER_PIXEL);
+    } else {
+      rotateView(cols, unit(n, 0), unit(n, 1), dx * TURN_PER_PIXEL);
+    }
+  } else if (h.length === 1) {
+    if (dx) swingAxis(cols, h[0], 0, dx * TURN_PER_PIXEL);
+    if (dy) swingAxis(cols, h[0], 1, -dy * TURN_PER_PIXEL);
+  } else {
+    rotateDataPlane(cols, h[0], h[1], (dx - dy) * TURN_PER_PIXEL);
+  }
+  orthonormalize(cols);
+  state.dirty = true;
+}
+
+let lastTime = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  if (state.anim) {
+    const a = state.anim;
+    const t = Math.min(1, (now - a.t0) / a.dur);
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    if (t >= 1) { state.cols = cloneCols(a.to); state.anim = null; }
+    else state.cols = orthonormalize(a.from.map((col, j) => col.map((x, i) => x + (a.to[j][i] - x) * e)));
+    state.dirty = true;
+  }
+  if (state.focusAnim) {
+    const a = state.focusAnim;
+    const t = Math.min(1, (now - a.t0) / a.dur);
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    state.focus = a.from.map((x, j) => x + (a.to[j] - x) * e);
+    state.zoom = a.zoomFrom * Math.pow(a.zoomTo / a.zoomFrom, e);
+    if (t >= 1) state.focusAnim = null;
+    state.dirty = true;
+  }
+  if (state.spin) {
+    const n = state.dim;
+    rotateView(state.cols, unit(n, 0), unit(n, n >= 4 ? 3 : Math.min(2, n - 1)), SPIN_SPEED * dt);
+    orthonormalize(state.cols);
+    state.dirty = true;
+  }
+  if (state.dirty) { draw(); state.dirty = false; updateNearby(); }
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------------------
+// Input
+// ---------------------------------------------------------------------------
+function toggleTravel() {
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  else if (canvas.requestPointerLock) canvas.requestPointerLock();
+}
+
+const isTyping = (e) => e.target instanceof HTMLInputElement && (e.target.type === 'search' || e.target.type === 'text');
+
+window.addEventListener('keydown', (e) => {
+  if (isTyping(e)) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggleTravel(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = KEY_CODES.indexOf(e.code);
+  if (k < 0) return;
+  e.preventDefault();
+  if (e.repeat || k >= state.dim || state.held.includes(k)) return;
+  state.held.push(k);
+  renderKeys(); updateHud();
+});
+
+window.addEventListener('keyup', (e) => {
+  const k = KEY_CODES.indexOf(e.code);
+  if (k < 0 || state.latched.has(k)) return;
+  state.held = state.held.filter((x) => x !== k);
+  renderKeys(); updateHud();
+});
+
+window.addEventListener('blur', () => {
+  state.held = []; state.latched = new Set(); renderKeys(); updateHud();
+});
+
+// Pointers pressed on the canvas (mouse button, finger or pen). Motion is measured
+// from clientX/Y, because touch pointers report no movementX in some browsers.
+const pointers = new Map();
+let pinchDistance = 0;
+let pinchMid = null;
+const currentPinch = () => {
+  const [a, b] = [...pointers.values()];
+  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+};
+const currentMid = () => {
+  const [a, b] = [...pointers.values()];
+  const r = canvas.getBoundingClientRect();
+  return a && b ? { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top } : null;
+};
+const canvasPoint = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+// Fly to the point under (x, y), if there is one.
+function flyToPointAt(x, y) {
+  const i = pickPoint(x, y);
+  if (i < 0) return;
+  state.hover = i;
+  flyTo(state.scene.points[i].p, Math.max(state.zoom, FLY_ZOOM));
+}
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  // Right or middle button, or Shift, moves the view instead of turning it.
+  const pan = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || e.shiftKey);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, travel: 0, pan });
+  state.dragging = true;
+  canvas.classList.add('grabbing');
+  pinchDistance = pointers.size === 2 ? currentPinch() : 0;
+  pinchMid = pointers.size === 2 ? currentMid() : null;
+});
+
+let lastTap = { t: 0, x: 0, y: 0 };
+const endPointer = (e) => {
+  const p = pointers.get(e.pointerId);
+  pointers.delete(e.pointerId);
+  // A tap (no travel) on a touch screen picks the point under the finger; a second tap flies to it.
+  if (p && e.type === 'pointerup' && e.pointerType !== 'mouse' && p.travel < 8 && pointers.size === 0) {
+    const c = canvasPoint(e), now = performance.now();
+    if (now - lastTap.t < 350 && Math.hypot(c.x - lastTap.x, c.y - lastTap.y) < 30) {
+      flyToPointAt(c.x, c.y);
+      lastTap = { t: 0, x: 0, y: 0 };
+    } else {
+      state.hover = pickPoint(c.x, c.y);
+      lastTap = { t: now, x: c.x, y: c.y };
+    }
+    state.dirty = true;
+  }
+  pinchDistance = pointers.size === 2 ? currentPinch() : 0;
+  pinchMid = pointers.size === 2 ? currentMid() : null;
+  if (pointers.size === 0) { state.dragging = false; canvas.classList.remove('grabbing'); }
+};
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('dblclick', (e) => { const c = canvasPoint(e); flyToPointAt(c.x, c.y); });
+
+window.addEventListener('pointermove', (e) => {
+  if (state.locked) { applyMotion(e.movementX || 0, e.movementY || 0); return; }
+  const p = pointers.get(e.pointerId);
+  if (p) {
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY; p.travel += Math.abs(dx) + Math.abs(dy);
+    if (pointers.size >= 2) {
+      // Two fingers: spread to zoom, slide to move the view.
+      const d = currentPinch(), mid = currentMid();
+      if (pinchDistance > 0 && d > 0 && mid) zoomAt(d / pinchDistance, mid.x, mid.y);
+      if (pinchMid && mid) panBy(mid.x - pinchMid.x, mid.y - pinchMid.y);
+      pinchDistance = d; pinchMid = mid;
+      return;
+    }
+    if (p.pan) panBy(dx, dy);
+    else applyMotion(dx, dy);
+    return;
+  }
+  if (state.held.length && e.pointerType === 'mouse') {
+    applyMotion(e.movementX || 0, e.movementY || 0);
+    return;
+  }
+  const r = canvas.getBoundingClientRect();
+  const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  // Off the canvas (over the panel) the lit point stays, so Nearby can be used.
+  const hit = inside ? pickPoint(e.clientX - r.left, e.clientY - r.top) : state.hover;
+  if (hit !== state.hover) { state.hover = hit; state.dirty = true; }
+});
+
+$('find').addEventListener('input', (e) => { state.find = e.target.value.trim().toLowerCase(); state.dirty = true; });
+
+$('btnLabels').addEventListener('click', (e) => {
+  state.labels = { auto: 'all', all: 'off', off: 'auto' }[state.labels];
+  e.currentTarget.textContent = 'Labels: ' + state.labels;
+  state.dirty = true;
+});
+
+$('btnLines').addEventListener('click', (e) => {
+  state.lines = { all: 'lit', lit: 'off', off: 'all' }[state.lines];
+  e.currentTarget.textContent = 'Lines: ' + state.lines;
+  state.dirty = true;
+});
+
+// Scrolling moves the view; Ctrl/Cmd + wheel, or a trackpad pinch, zooms at the pointer.
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const unitPx = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? cssH : 1;
+  const dx = e.deltaX * unitPx, dy = e.deltaY * unitPx;
+  if (e.ctrlKey || e.metaKey) {
+    const c = canvasPoint(e);
+    zoomAt(Math.exp(-Math.max(-60, Math.min(60, dy)) * 0.01), c.x, c.y);
+  } else {
+    panBy(-dx, -dy);
+  }
+}, { passive: false });
+
+// Keys: + and - zoom, arrows move the view.
+window.addEventListener('keydown', (e) => {
+  if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const step = 60;
+  const moves = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+  if (moves[e.key]) { e.preventDefault(); panBy(...moves[e.key]); return; }
+  if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(1.25, cssW / 2, cssH / 2); }
+  if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomAt(0.8, cssW / 2, cssH / 2); }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  state.locked = document.pointerLockElement === canvas;
+  $('btnTravel').classList.toggle('on', state.locked);
+  updateHud();
+});
+
+$('btnReset').addEventListener('click', () => {
+  flyTo(new Array(state.dim).fill(0), 1);
+  animateTo(dataset().defaultView(paramsOf()));
+});
+$('btnSpin').addEventListener('click', (e) => { state.spin = !state.spin; e.currentTarget.classList.toggle('on', state.spin); });
+$('btnPersp').addEventListener('click', (e) => {
+  state.perspective = !state.perspective; e.currentTarget.classList.toggle('on', state.perspective); state.dirty = true;
+});
+$('btnTravel').addEventListener('click', toggleTravel);
+
+$('dataset').addEventListener('change', (e) => { selectDataset(e.target.value); e.target.blur(); });
+
+function togglePanel() {
+  const panel = $('panel');
+  panel.hidden = !panel.hidden;
+  $('btnPanel').textContent = panel.hidden ? 'Show panel' : 'Hide panel';
+}
+$('btnPanel').addEventListener('click', togglePanel);
+window.addEventListener('keydown', (e) => {
+  if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.code === 'KeyH') { e.preventDefault(); togglePanel(); }
+});
+
+function fillDatasetSelect() {
+  const sel = $('dataset');
+  sel.innerHTML = '';
+  const groups = new Map();
+  for (const [key, ds] of Object.entries(DATASETS)) {
+    const name = ds.group || 'Other';
+    if (!groups.has(name)) {
+      const og = document.createElement('optgroup');
+      og.label = name;
+      groups.set(name, og);
+      sel.appendChild(og);
+    }
+    const opt = document.createElement('option');
+    opt.value = key; opt.textContent = ds.title;
+    groups.get(name).appendChild(opt);
+  }
+  sel.value = state.key;
+}
+
+// ---------------------------------------------------------------------------
+// Loading your own points
+// ---------------------------------------------------------------------------
+// PCA by simultaneous (subspace) iteration on the smaller of the Gram matrix
+// X X^T (points x points) and the covariance X^T X (dims x dims).
+// Returns scores (points x k) and the share of the variance on each component.
+function pca(X, k) {
+  const n = X.length, d = X[0].length;
+  const mean = new Float64Array(d);
+  for (const r of X) for (let i = 0; i < d; i++) mean[i] += r[i] / n;
+  const C = X.map((r) => Float64Array.from(r, (x, i) => x - mean[i]));
+  const useGram = n <= d;
+  const m = useGram ? n : d;
+  const M = Array.from({ length: m }, () => new Float64Array(m));
+  if (useGram) {
+    for (let i = 0; i < n; i++) for (let j = i; j < n; j++) { const v = dot(C[i], C[j]); M[i][j] = v; M[j][i] = v; }
+  } else {
+    for (const r of C) for (let a = 0; a < d; a++) { const ra = r[a]; if (ra) for (let b = a; b < d; b++) M[a][b] += ra * r[b]; }
+    for (let a = 0; a < d; a++) for (let b = 0; b < a; b++) M[a][b] = M[b][a];
+  }
+  let trace = 0;
+  for (let i = 0; i < m; i++) trace += M[i][i];
+  k = Math.min(k, m);
+  let seed = 12345;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296) - 0.5;
+  let V = Array.from({ length: k }, () => Float64Array.from({ length: m }, rand));
+  const mul = (v) => { const out = new Float64Array(m); for (let i = 0; i < m; i++) out[i] = dot(M[i], v); return out; };
+  orthonormalize(V);
+  for (let it = 0; it < 300; it++) {
+    const W = orthonormalize(V.map(mul));
+    let change = 0;
+    for (let j = 0; j < k; j++) change = Math.max(change, 1 - Math.abs(dot(W[j], V[j])));
+    V = W;
+    if (change < 1e-10) break;
+  }
+  const lambda = V.map((v) => Math.max(0, dot(v, mul(v))));
+  const scores = useGram
+    ? Array.from({ length: n }, (_, i) => V.map((v, j) => v[i] * Math.sqrt(lambda[j])))
+    : C.map((r) => V.map((v) => dot(r, v)));
+  return { scores, share: lambda.map((l) => (trace > 0 ? l / trace : 0)) };
+}
+
+function loadPoints(text, key = 'loaded', select = true) {
+  const d = JSON.parse(text);
+  if (!d || !Array.isArray(d.points) || d.points.length === 0) throw new Error('"points" must be a non-empty array.');
+  let dim = 0;
+  d.points.forEach((p, i) => {
+    if (!p || !Array.isArray(p.v) || !p.v.every((x) => typeof x === 'number' && isFinite(x))) {
+      throw new Error(`points[${i}].v must be an array of numbers.`);
+    }
+    dim = Math.max(dim, p.v.length);
+  });
+  if (dim < 2) throw new Error('Each point needs at least 2 coordinates.');
+  const raw = d.points.map((p) => Array.from({ length: dim }, (_, i) => p.v[i] || 0));
+  let rows, axes, note = '';
+  if (dim > MAX_DIM) {
+    const t0 = performance.now();
+    const r = pca(raw, MAX_DIM);
+    rows = r.scores;
+    axes = r.share.map((s, i) => `PC${i + 1} ${(100 * s).toFixed(1)}%`);
+    const kept = r.share.reduce((a, b) => a + b, 0);
+    note = `PCA: ${dim} -> ${rows[0].length} dimensions, ${(100 * kept).toFixed(1)}% of the variance kept (${Math.round(performance.now() - t0)} ms).`;
+    dim = rows[0].length;
+  } else {
+    rows = raw;
+    axes = Array.from({ length: dim }, (_, i) => (Array.isArray(d.axes) && d.axes[i] != null ? String(d.axes[i]) : `axis ${i + 1}`));
+  }
+  const mean = new Array(dim).fill(0);
+  for (const v of rows) for (let i = 0; i < dim; i++) mean[i] += v[i] / rows.length;
+  let maxAbs = 1e-9;
+  for (const v of rows) for (let i = 0; i < dim; i++) maxAbs = Math.max(maxAbs, Math.abs(v[i] - mean[i]));
+  const scale = 3 / maxAbs;
+  const vecs = rows.map((v) => mean.map((m, i) => (v[i] - m) * scale));
+  const edges = (Array.isArray(d.edges) ? d.edges : []).filter((e) =>
+    Array.isArray(e) && Number.isInteger(e[0]) && Number.isInteger(e[1]) && vecs[e[0]] && vecs[e[1]]);
+  const neighbors = vecs.map(() => []);
+  for (const [a, b] of edges) { neighbors[a].push(b); neighbors[b].push(a); }
+  // Groups, coloured in order of first appearance.
+  const groupIndex = new Map();
+  const groups = [];
+  d.points.forEach((p) => {
+    if (p.group == null) return;
+    const g = String(p.group);
+    if (!groupIndex.has(g)) {
+      groupIndex.set(g, groups.length);
+      groups.push({ name: g, color: GROUP_COLORS[groups.length % GROUP_COLORS.length], count: 0 });
+    }
+    groups[groupIndex.get(g)].count++;
+  });
+  const colorOf = (p) => (p.group == null ? null : groups[groupIndex.get(String(p.group))].color);
+  DATASETS[key] = {
+    title: `${d.title ? String(d.title) : 'Loaded points'} (${dim}D)`,
+    dim,
+    axes,
+    group: 'Your data',
+    groups: groups.length ? groups : null,
+    neighbors,
+    vectors: raw,      // every original dimension, for Nearby
+    places: vecs,      // the shown (at most 12) dimensions
+    build: () => ({
+      lines: edges.map(([a, b]) => ({ pts: [vecs[a], vecs[b]], color: null, width: 1, ends: [a, b] })),
+      points: vecs.map((v, i) => ({
+        p: v, label: String(d.points[i].label ?? i), color: colorOf(d.points[i]), r: 3,
+        group: d.points[i].group == null ? null : String(d.points[i].group),
+      })),
+    }),
+    defaultView: () => tilt(identityCols(dim), 0.5, 0.4, 0),
+    presets: [],
+    legend: [],
+  };
+  if (select) state.key = key;
+  fillDatasetSelect();
+  if (select) selectDataset(key);
+  return note;
+}
+
+$('file').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  $('err').textContent = ''; $('note').textContent = 'Loading...';
+  try { $('note').textContent = loadPoints(await file.text()); }
+  catch (err) { $('note').textContent = ''; $('err').textContent = 'Could not load: ' + err.message; }
+  e.target.blur();
+});
+
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+new ResizeObserver(resize).observe($('stage'));
+resize();
+fillDatasetSelect();
+selectDataset(state.key);
+requestAnimationFrame(frame);
+
+// A glossary published next to the page opens first. A page opened as a local
+// file cannot fetch it, and then the built-in spaces stay as they are.
+// The glossary sits next to the page when published as one folder, or in samples/ in the repository.
+const BUNDLED_POINTS = ['gr-scheduler-glossary.json', 'samples/gr-scheduler-glossary.json'];
+const fetchText = (url) => fetch(url).then((res) => (res.ok ? res.text() : Promise.reject(new Error(String(res.status)))));
+BUNDLED_POINTS.reduce((tried, url) => tried.catch(() => fetchText(url)), Promise.reject(new Error('start')))
+  .then((text) => { $('note').textContent = loadPoints(text, 'glossary', true); })
+  .catch(() => {});
+</script>
+</body>
+</html>
