@@ -1,0 +1,17 @@
+{
+  "name": "gr-tools",
+  "owner": {
+    "name": "GoodRelax"
+  },
+  "description": "Lightweight Claude Code skills from GoodRelax's gr-tools. Each plugin is a single skill: no hooks, no MCP servers, no agents.",
+  "plugins": [
+    {
+      "name": "diagram-design-md",
+      "source": "./diagram-design-md",
+      "description": "Package diagrams drawn by the diagram-design skill into one Markdown file: the polished SVG as a data URI, an optional hidden Mermaid fallback that GitHub draws, and a hidden drawing spec that keeps the figure editable.",
+      "version": "1.0.0",
+      "category": "documentation",
+      "tags": ["diagrams", "markdown", "svg", "mermaid"]
+    }
+  ]
+}

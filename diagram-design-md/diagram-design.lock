@@ -1,0 +1,7 @@
+{
+  "repo": "https://github.com/cathrynlavery/diagram-design.git",
+  "commit": "795eec47fd376e5dda0b9e056a49520060cd2f13",
+  "version": "2.6.181",
+  "reviewed": "2026-11-28",
+  "note": "Reviewed by pattern scan and a manual read of the plugin manifest, commands and asset scripts: a skill, 7 slash commands, HTML templates and 9 local Python helpers; no hooks, MCP servers or agents; no network, subprocess or dynamic code in the helpers."
+}

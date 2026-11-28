@@ -5,9 +5,24 @@ description: Package a diagram drawn by the diagram-design skill (cathrynlavery/
 
 # diagram-design-md
 
-Draws nothing itself. **diagram-design draws; this skill packages the result.** `SKILL_DIR`
-below is the folder of this file; the helper is `SKILL_DIR/scripts/ddmd.py` (Python 3.9+,
+Draws nothing itself. **diagram-design draws; this skill packages the result.** `${CLAUDE_SKILL_DIR}`
+below is the folder of this file; the helper is `${CLAUDE_SKILL_DIR}/scripts/ddmd.py` (Python 3.9+,
 standard library only).
+
+## Prerequisite: diagram-design
+
+This skill needs the diagram-design skill. If it is missing (no `~/.claude/skills/diagram-design/`
+and no diagram-design plugin), do not fetch it ad hoc: tell the user and offer to run
+`python ${CLAUDE_SKILL_DIR}/scripts/dd_vendor.py install --deps-only`, which installs the reviewed commit from
+`diagram-design.lock` after an audit (see `INSTALL.md`). Never update diagram-design in place;
+`dd_vendor.py check` audits upstream changes and `dd_vendor.py apply <commit>` updates only after
+the user approved the report.
+
+On the first use in a session, run `python ${CLAUDE_SKILL_DIR}/scripts/dd_vendor.py sync --dry-run`.
+Exit code 10 means this tool installed diagram-design and the lock now names a newer reviewed
+commit: tell the user in one line and ask; on yes run `dd_vendor.py sync`. Any other result needs
+no action - `sync` never touches a plugin or a copy this tool did not install, and never
+downgrades a newer commit.
 
 ## Rules that always hold
 
@@ -50,7 +65,7 @@ make it clear.
    (`export_svg.py <html> <out.svg> --system-fonts`, or `/diagram-design:export-diagram ... --svg-only`
    plus its system-font option). An SVG shown through `<img>` cannot load web fonts, scripts or
    external files.
-4. Check it: `python SKILL_DIR/scripts/ddmd.py check <out.svg>`. Fix or re-export on any error.
+4. Check it: `python ${CLAUDE_SKILL_DIR}/scripts/ddmd.py check <out.svg>`. Fix or re-export on any error.
 5. Write the spec (below) to a temporary text file.
 6. For c and d, write the Mermaid to a temporary `.mmd` file (plain Mermaid, no fences).
 7. Package:

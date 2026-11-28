@@ -2,6 +2,13 @@
 
 **Polished diagrams that live inside one Markdown file, and stay editable.**
 
+> **To install** (AI agents: follow [`INSTALL.md`](INSTALL.md); repository `GoodRelax/gr-tools`,
+> folder `diagram-design-md`):
+> plugin route `/plugin marketplace add GoodRelax/gr-tools` then
+> `/plugin install diagram-design-md@gr-tools`, or ask Claude Code to install this folder from
+> GitHub as a plain skill copy. What gets installed: one skill and three standard-library Python
+> scripts. No hooks, no MCP servers, no agents; every file is in this folder.
+
 A Claude Code skill that packages the output of
 [diagram-design](https://github.com/cathrynlavery/diagram-design) (by Cathryn Lavery, MIT) into a
 single `.md` file, or into a standalone `.svg`. It draws nothing itself: diagram-design draws,
@@ -60,12 +67,28 @@ The sample diagrams were drawn following diagram-design 2.6.181 and adapted from
 `example-architecture.html` and `example-exploded-ai-stack-full.html`
 (Copyright (c) Cathryn Lavery, MIT License).
 
-## Use with Claude Code
+## Install
 
-1. Install diagram-design (see its README).
-2. Copy this folder to `~/.claude/skills/diagram-design-md/`.
-3. Ask, for example: "draw the request path of our API for docs/architecture.md".
-   Later: "make the cache stand out more".
+Two routes; details in [`INSTALL.md`](INSTALL.md). Requires Python 3.10+ and git.
+
+| Route | How | Updates |
+|---|---|---|
+| A. Plugin | `/plugin marketplace add GoodRelax/gr-tools`, then `/plugin install diagram-design-md@gr-tools` | through Claude Code, when the plugin version changes |
+| B. Plain copy | tell Claude Code "install https://github.com/GoodRelax/gr-tools/tree/main/diagram-design-md" | none; fixed at the version copied |
+
+Either way, if diagram-design is missing, `scripts/dd_vendor.py` installs it as a skill copy pinned
+to the reviewed commit in [`diagram-design.lock`](diagram-design.lock), after a pattern-based audit
+(`scripts/dd_audit.py`) finds no BLOCK item. diagram-design is never updated automatically:
+`dd_vendor.py check` (run it weekly) audits what changed upstream and writes a report;
+`dd_vendor.py apply <commit>` updates after you approve it. When the author moves the lock to a
+newer reviewed commit, `dd_vendor.py sync` follows it, but only for a copy this tool installed and
+never backwards; a diagram-design you installed yourself is left alone.
+
+Then ask, for example: "draw the request path of our API for docs/architecture.md".
+Later: "make the cache stand out more".
+
+Keep brand colours in a diagram-design profile (`~/.diagram-design/profiles/`), not by editing its
+`style-guide.md`: an update replaces the copied skill folder.
 
 ## Helper script
 
