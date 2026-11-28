@@ -50,6 +50,16 @@ pandoc were not tested.
 This relies on how each viewer sanitizes HTML, not on a standard. For the most standard, stable
 and simple result, use plain Mermaid (mode d).
 
+## Samples
+
+- [`samples/sample.md`](samples/sample.md) - two figures in one file: a request path in mode c
+  (GitHub draws the Mermaid fallback) and an exploded web stack in mode b (Mermaid cannot draw
+  it, so GitHub shows the alt text). Open it on GitHub and in a viewer that shows `data:` images.
+
+The sample diagrams were drawn following diagram-design 2.6.181 and adapted from its
+`example-architecture.html` and `example-exploded-ai-stack-full.html`
+(Copyright (c) Cathryn Lavery, MIT License).
+
 ## Use with Claude Code
 
 1. Install diagram-design (see its README).
