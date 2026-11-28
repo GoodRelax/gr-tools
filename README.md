@@ -15,7 +15,9 @@ A collection of utility tools by GoodRelax designed to enhance development workf
 [📂 cat_files](./cat_files/)&nbsp;&nbsp;  
 [🚀 StrictDocStarter](./StrictDocStarter/)&nbsp;&nbsp;  
 [📐 drawio-uml](./drawio-uml/)&nbsp;&nbsp;  
-[⚖️ claim-chart](./claim-chart/)&nbsp;&nbsp;
+[⚖️ claim-chart](./claim-chart/)&nbsp;&nbsp;  
+[🌌 gr-hyperspace](./gr-hyperspace/)&nbsp;&nbsp;  
+[🎨 diagram-design-md](./diagram-design-md/)&nbsp;&nbsp;
 
 <br>
 
@@ -165,6 +167,42 @@ Splits each patent claim into an AND / OR / NOT tree without changing a single c
 
 [Go to claim-chart >](./claim-chart/)
 
+<br>
+
+### [🌌 gr-hyperspace](./gr-hyperspace/)
+
+#### Overview
+
+**Travel Up to 12 Dimensions, One Axis at a Time**
+A single HTML page that projects spaces of up to 12 dimensions onto the screen. Each of the keys QWER / ASDF / ZXCV stands for one axis: hold one and move the mouse or trackball to swing that axis into view, hold two to turn their plane. Built-in spaces include the six regular 4D polytopes, E8 on its Coxeter plane, a Klein bottle, complex curves, a string-theory Calabi-Yau slice, spacetime with Lorentz boosts and qubit states as the Hopf fibration. Load your own vectors (word embeddings, a glossary) from JSON; longer vectors are reduced with PCA in the page.
+
+#### Platform / Requirements
+
+- Web Browser (Chrome, Edge, Firefox, Safari); touch screens supported
+- Optional: Python 3 + numpy to turn a glossary into points
+
+#### Details
+
+[Go to gr-hyperspace >](./gr-hyperspace/)
+
+<br>
+
+### [🎨 diagram-design-md](./diagram-design-md/)
+
+#### Overview
+
+**Polished Diagrams Inside One Markdown File — Claude Code Skill**
+Packages diagrams drawn by the diagram-design skill into a single `.md`: the polished SVG embedded as a data URI, an optional hidden Mermaid fallback that GitHub draws in the same place, and a hidden drawing spec that keeps the figure editable. Can also write a standalone `.svg` with the spec in its metadata.
+
+#### Platform / Requirements
+
+- Claude Code with the diagram-design skill installed
+- Python 3.9+ (standard library only)
+
+#### Details
+
+[Go to diagram-design-md >](./diagram-design-md/)
+
 ## <br>
 
 ## Japanese Description
@@ -311,6 +349,42 @@ HTMLファイル内に埋め込まれたJavaScriptの変数や関数名を、AST
 #### 詳細
 
 [claim-chart のフォルダへ >](./claim-chart/)
+
+<br>
+
+### [🌌 gr-hyperspace](./gr-hyperspace/)
+
+#### 概要
+
+**12 次元までの空間を、軸を 1 本ずつ回して旅する**
+12 次元までの空間を画面に映す、1 つの HTML ページです。キーボードの QWER / ASDF / ZXCV が 1 本ずつの軸にあたり、キーを押しながらマウスやトラックボールを動かすと、その軸が画面へ回り込んできます。2 つ押すと、その 2 軸の平面で回ります。4 次元の正多胞体 6 種類、コクセター平面の E8、クラインの壺、複素曲線、超ひものカラビ・ヤウ断面、ローレンツ変換の時空、ホップ・ファイブレーションの量子ビットを内蔵しています。単語の埋め込みや用語集などのベクトルも JSON で読み込め、12 次元を超える分はページの中で PCA して落とします。
+
+#### 動作環境 / 必須要件
+
+- Webブラウザ (Chrome, Edge, Firefox, Safari)。タッチ操作にも対応
+- 任意: 用語集を点に変えるときは Python 3 + numpy
+
+#### 詳細
+
+[gr-hyperspace のフォルダへ >](./gr-hyperspace/)
+
+<br>
+
+### [🎨 diagram-design-md](./diagram-design-md/)
+
+#### 概要
+
+**清書した図を .md 1 ファイルに — Claude Code スキル**
+diagram-design スキルが描いた図を 1 つの `.md` にまとめます。清書 SVG を data URI で埋め込み、同じ位置に GitHub だけが描く Mermaid を隠して添えられます。再描画用の仕様も非表示で埋め込むので、あとから図を直せます。仕様をメタデータに入れた単独の `.svg` にも書き出せます。
+
+#### 動作環境 / 必須要件
+
+- diagram-design スキルを入れた Claude Code
+- Python 3.9 以上（標準ライブラリのみ）
+
+#### 詳細
+
+[diagram-design-md のフォルダへ >](./diagram-design-md/)
 
 <br>
 
